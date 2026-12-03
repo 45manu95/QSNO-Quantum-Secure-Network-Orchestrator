@@ -1,0 +1,378 @@
+#!/usr/bin/env python3
+"""Verify the automatic QSNO transition on Mininet or with local TLS and simulated SDN."""
+
+import argparse
+import contextlib
+import hashlib
+import json
+import os
+import shlex
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+if __package__:
+    from .check_mininet_tls import NODES, load_module, preflight_network, stop_owned, verify_checkout
+    from .qsno_tls import PROFILES
+else:
+    from check_mininet_tls import NODES, load_module, preflight_network, stop_owned, verify_checkout
+    from qsno_tls import PROFILES
+
+
+LOGIC_COMMIT = "a6d742320cd04f985701d7ab0e58d167b3fe4c41"
+SOURCE = Path(__file__).resolve().parent
+CAPABILITIES = ("CLASSIC", "HYBRID")
+NODE_LAUNCHER = """
+import subprocess
+import sys
+from pathlib import Path
+
+with open(sys.argv[1], "ab") as log:
+    process = subprocess.Popen(sys.argv[3:], stdin=subprocess.DEVNULL,
+                               stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+Path(sys.argv[2]).write_text(str(process.pid))
+"""
+
+TCP_PROBE = """
+import errno
+import socket
+
+try:
+    with socket.create_connection(("10.0.0.1", 4433), timeout=1.5):
+        print("QSNO_CONNECTED")
+except socket.timeout:
+    print("QSNO_TIMEOUT")
+except OSError as error:
+    print("QSNO_TIMEOUT" if error.errno == errno.ETIMEDOUT else "QSNO_ERROR: " + str(error))
+"""
+
+
+def wait_until(check, description, timeout=10):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        result = check()
+        if result is not None:
+            return result
+        time.sleep(0.05)
+    raise RuntimeError("Scadenza in attesa di " + description)
+
+
+def exchange(directory, request):
+    path = directory / (request["target_id"] + ".sock")
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as channel:
+        channel.settimeout(2 + request.get("timeout_ms", 0) / 1000)
+        channel.connect(str(path))
+        channel.sendall((json.dumps(request) + "\n").encode())
+        with channel.makefile("rb") as stream:
+            line = stream.readline(16385)
+    if not line.endswith(b"\n") or len(line) > 16384:
+        raise ValueError("Risposta helper incompleta.")
+    return json.loads(line)
+
+
+def read_events(path):
+    data = path.read_text(encoding="utf-8")
+    # Only complete JSONL records can be consumed while the helper is writing.
+    return [json.loads(line) for line in data.split("\n")[:-1]]
+
+
+def wait_for_acks(path, profile, count, after_ns=0):
+    def enough():
+        acks = [event for event in read_events(path)
+                if event["event"] == "ack" and event["profile"] == profile
+                and event["monotonic_ns"] > after_ns]
+        return acks if len(acks) >= count else None
+    return wait_until(enough, f"{count} ACK {profile} in {path.name}")
+
+
+def event(target, severity, policy_id):
+    return json.dumps({"target_id": target, "severity": severity, "event_id": policy_id,
+                       "source": "qsno-scenario", "timestamp": datetime.now(timezone.utc).isoformat()})
+
+
+def verify_scenario(output, run_id, profile, process_events, block, send, probe, report):
+    paths = {target: output / (target + "-events.jsonl") for target in ("iot", "drone")}
+
+    def drive(target, events):
+        return process_events(events, run_id, target, CAPABILITIES, CAPABILITIES,
+                              block, send, battery=25, network=profile)
+
+    def verify_decision(result, target, expected_profile, action):
+        report["decisions"].append(result)
+        if (result.get("target_id"), result.get("sdn"), result.get("sdn_action"),
+            result.get("outcome")) != (target, "RULE_VERIFIED", action, expected_profile + "_ACTIVE"):
+            raise RuntimeError("Decisione non confermata: " + json.dumps(result))
+
+    drone_start, = drive("drone", [event("drone", "low", "drone-start")])
+    verify_decision(drone_start, "drone", "CLASSIC", "unblock")
+
+    def iot_events():
+        yield event("iot", "low", "iot-start")
+        next_event = event("iot", "high", "iot-alarm")
+        report["alarm_injected_ns"] = time.monotonic_ns()
+        yield next_event
+
+    iot = drive("iot", iot_events())
+    iot_start = next(iot)
+    verify_decision(iot_start, "iot", "CLASSIC", "unblock")
+    iot_before = wait_for_acks(paths["iot"], "CLASSIC", 3)
+    drone_before = wait_for_acks(paths["drone"], "CLASSIC", 3)
+
+    alarm = next(iot)
+    verify_decision(alarm, "iot", "HYBRID", "block")
+    iot_after = wait_for_acks(paths["iot"], "HYBRID", 3, report["alarm_injected_ns"])
+    first = iot_after[0]
+    transitions = [entry for entry in read_events(paths["iot"]) if entry["event"] == "profile_switch"]
+    classic_acks = [entry for entry in read_events(paths["iot"])
+                    if entry["event"] == "ack" and entry["profile"] == "CLASSIC"]
+    last_classic = classic_acks[-1]
+    if (len(transitions) != 1
+        or first["source"] != "policy"
+        or first["policy_id"] != alarm["policy_id"]
+        or first["policy_version"] != alarm["policy_version"]
+        or first["observed_group"] != PROFILES["hybrid"]["group"]
+        or last_classic["observed_group"] != PROFILES["classic"]["group"]
+        or first["connection_id"] == last_classic["connection_id"]
+        or first["sequence"] <= last_classic["sequence"]
+        or first["monotonic_ns"] < last_classic["monotonic_ns"]
+        or transitions[0]["previous_ack_ns"] != last_classic["monotonic_ns"]
+        or transitions[0]["monotonic_ns"] != first["monotonic_ns"]
+        or any(ack["connection_id"] != first["connection_id"] for ack in iot_after)):
+        raise RuntimeError("I log dell'IoT non confermano un cambio di profilo con continuità di sequenza.")
+    report["iot"] = {"classic_acks_before_alarm": len(iot_before),
+                     "hybrid_acks_after_alarm": len(iot_after),
+                     "last_classic_ack": last_classic, "first_hybrid_ack": first,
+                     "ack_gap_ms": (first["monotonic_ns"] - last_classic["monotonic_ns"]) / 1e6,
+                     "injection_to_ack_ms": (first["monotonic_ns"] - report["alarm_injected_ns"]) / 1e6}
+
+    if probe is not None:
+        report["iot_classic_probe"] = probe()
+        if not report["iot_classic_probe"]["verified"]:
+            raise RuntimeError("Il nuovo tentativo TCP classico dell'IoT non risulta bloccato.")
+    # Observe the drone after the first hybrid ACK and the optional blocked-port check.
+    drone_after = wait_for_acks(paths["drone"], "CLASSIC", 2, time.monotonic_ns())
+    drone_id = drone_before[0]["connection_id"]
+    if (len({ack["connection_id"] for ack in drone_before + drone_after}) != 1
+            or any(ack["observed_group"] != PROFILES["classic"]["group"]
+                   for ack in drone_before + drone_after)
+            or drone_after[0]["sequence"] <= drone_before[-1]["sequence"]):
+        raise RuntimeError("Il drone non ha continuato sulla stessa connessione.")
+    report["drone"] = {"connection_id": drone_id, "before": drone_before[-1], "after": drone_after[0]}
+
+
+def launch(args, log, node=None):
+    start = subprocess.Popen if node is None else node.popen
+    with log.open("wb") as stream:
+        return start(args, stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT,
+                     **({"start_new_session": True} if node is None else {}))
+
+
+def stop_node_helper(pid_path, token):
+    if not pid_path.exists():
+        return
+    pid = int(pid_path.read_text())
+    cmdline = Path(f"/proc/{pid}/cmdline")
+
+    def owned():
+        try:
+            return os.fsencode(token) in cmdline.read_bytes().split(b"\x00")
+        except FileNotFoundError:
+            return False
+
+    if not owned():
+        return
+    if os.getpgid(pid) != pid:
+        raise RuntimeError(f"Il processo {pid} non ha un gruppo proprio.")
+    os.killpg(pid, signal.SIGINT)
+    try:
+        wait_until(lambda: True if not owned() else None, f"chiusura helper {pid}", 4)
+    except RuntimeError:
+        if owned():
+            os.killpg(pid, signal.SIGKILL)
+        wait_until(lambda: True if not owned() else None, f"arresto helper {pid}", 2)
+
+
+def start_helper(node, argv, socket_path, log, stack):
+    if node is None:
+        stack.callback(stop_owned, launch(argv, log))
+        return
+    # Start from the host shell to inherit its CPU group, including on Mininet
+    # versions whose mnexec -g rejects underscores in CPULimitedHost names.
+    pid_file = log.with_suffix(".pid")
+    stack.callback(stop_node_helper, pid_file, str(socket_path))
+    command = [sys.executable, "-B", "-c", NODE_LAUNCHER, str(log), str(pid_file), *argv]
+    result = node.cmd(shlex.join(command))
+    if not pid_file.is_file():
+        raise RuntimeError("Avvio helper fallito in {}: {}".format(node.name, result.strip()))
+
+
+def server_port(log):
+    for line in log.read_text(encoding="utf-8").splitlines():
+        if line.startswith("READY "):
+            return int(line.rsplit(":", 1)[1])
+    return None
+
+
+def run_components(args, output, binary, risk_events, helper_status, report, stack, network=None, sdn=None):
+    host = NODES["h_server"] if network is not None else "127.0.0.1"
+    base = Path("/run/qsno") if network is not None else Path("/tmp")
+    if network is not None:
+        base.mkdir(mode=0o755, exist_ok=True)
+        if base.is_symlink() or base.stat().st_uid != 0 or base.stat().st_mode & 0o022:
+            raise RuntimeError("La directory /run/qsno deve essere amministrata da root.")
+    directory = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="switch-", dir=str(base))))
+    run_id = directory.name
+    report["run_id"] = run_id
+    ports = {}
+    for name, profile in PROFILES.items():
+        log = output / (name + "-server.log")
+        port = profile["port"] if network is not None else 0
+        node = network.get("h_server") if network is not None else None
+        argv = [str(binary), "serve", profile["group"], host, str(port), str(args.cert), str(args.key)]
+        stack.callback(stop_owned, launch(argv, log, node))
+        ports[name] = wait_until(lambda: server_port(log), "avvio del server " + name)
+
+    for target in ("iot", "drone"):
+        path = directory / (target + ".sock")
+        node = network.get("h_" + target) if network is not None else None
+        argv = [sys.executable, "-B", str(SOURCE / "qsno_helper.py"), str(path),
+                "--run-id", run_id, "--target-id", target, "--host", host, "--server-name", args.server_name,
+                "--tls-worker", str(binary), "--ca", str(args.ca), "--classic-port", str(ports["classic"]),
+                "--hybrid-port", str(ports["hybrid"]), "--events", str(output / (target + "-events.jsonl"))]
+        helper_log = output / (target + "-helper.log")
+        start_helper(node, argv, path, helper_log, stack)
+        wait_until(lambda: True if path.is_socket() and "In ascolto:" in
+                   helper_log.read_text(encoding="utf-8") else None, "avvio dell'helper " + target)
+
+    def call(request):
+        if network is not None:
+            return helper_status.exchange_helper(request)
+        return exchange(directory, request)
+
+    def send(command):
+        return helper_status.apply_profile(command, call)
+
+    def block(target, blocked):
+        if sdn is None:
+            return {"target_id": target, "action": "block" if blocked else "unblock",
+                    "status": "RULE_VERIFIED", "verification": "flow_stats", "simulated": True}
+        # A failed verification can leave a newly installed flow behind.
+        if blocked:
+            stack.callback(sdn.set_classic_block, target, False)
+        return sdn.set_classic_block(target, blocked)
+
+    def packet_count():
+        cookie = sdn.CLIENTS["iot"]["cookie"]
+        flow, = [rule for rule in sdn.get_switch_flows() if rule.get("cookie") == cookie]
+        return flow["packet_count"]
+
+    def probe():
+        before = packet_count()
+        argv = ["timeout", "4s", sys.executable, "-B", "-c", TCP_PROBE]
+        result = network.get("h_iot").cmd(shlex.join(argv)).strip()
+        after = packet_count()
+        return {"result": result, "drop_packets_before": before, "drop_packets_after": after,
+                "verified": result == "QSNO_TIMEOUT" and after > before}
+
+    verify_scenario(output, run_id, args.profile, risk_events.process_events, block, send,
+                    probe if network is not None else None, report)
+
+
+def run(args):
+    for name in ("logic_repo", "network_repo", "openssl_dir", "ca", "cert", "key", "output"):
+        path = getattr(args, name)
+        if path is not None:
+            setattr(args, name, path.expanduser().resolve())
+    verify_checkout(args.logic_repo, LOGIC_COMMIT)
+    real = args.mode == "mininet"
+    network_commit = preflight_network(args.network_repo, args.output) if real else None
+    for path in (args.ca, args.cert, args.key, args.openssl_dir / "bin/openssl"):
+        if not path.is_file():
+            raise RuntimeError("File richiesto assente: " + str(path))
+    args.output.mkdir(parents=True, mode=0o700)
+    binary = args.output / "tls-stream"
+    report = {"mode": args.mode, "sdn": "ryu_openflow" if real else "simulated",
+              "network_commit": network_commit, "network_profile": args.profile if real else None,
+              "logic_commit": LOGIC_COMMIT, "decisions": [], "status": "failed"}
+
+    try:
+        sources = ("check_qsno_transition.py", "check_mininet_tls.py", "qsno_helper.py",
+                   "tls_channel.py", "tls_stream_demo.c", "qsno_tls.py")
+        report["source_sha256"] = {
+            name: hashlib.sha256((SOURCE / name).read_bytes()).hexdigest() for name in sources
+        }
+        subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-pthread",
+                        "-I" + str(args.openssl_dir / "include"), str(SOURCE / "tls_stream_demo.c"),
+                        "-L" + str(args.openssl_dir / "lib"), "-Wl,-rpath," + str(args.openssl_dir / "lib"),
+                        "-lssl", "-lcrypto", "-o", str(binary)], check=True, timeout=30)
+        report["openssl"] = subprocess.check_output([str(args.openssl_dir / "bin/openssl"), "version"],
+                                                     text=True, timeout=5).strip()
+        sys.path.insert(0, str(args.logic_repo))
+        from orchestrator import helper_status, risk_events
+        with contextlib.ExitStack() as stack:
+            if real:
+                from mininet.net import Mininet
+                from mininet.node import RemoteController
+                topology = load_module("qsno_topology_transition", args.network_repo / "topology/qsno_topology.py")
+                sdn = load_module("qsno_sdn_transition", args.network_repo / "controller/sdn_client.py")
+                network = Mininet(topo=topology.QsnoTopology(profile=args.profile), controller=None, build=False)
+                stack.callback(network.stop)
+                network.addController("c0", controller=RemoteController, ip="127.0.0.1", port=6653)
+                network.build()
+                network.start()
+                for name, address in NODES.items():
+                    if network.get(name).IP() != address:
+                        raise RuntimeError("Indirizzo inatteso per " + name)
+
+                def flows_ready():
+                    try:
+                        return sdn.get_switch_flows()
+                    except (OSError, ValueError, RuntimeError):
+                        return None
+                flows = wait_until(flows_ready, "connessione dello switch a Ryu")
+                cookies = {client["cookie"] for client in sdn.CLIENTS.values()}
+                if any(rule.get("cookie") in cookies for rule in flows):
+                    raise RuntimeError("Sono già presenti regole QSNO. Usare uno switch pulito.")
+            else:
+                network = sdn = None
+            run_components(args, args.output, binary, risk_events, helper_status, report, stack, network, sdn)
+        report["status"] = "complete"
+    except (Exception, KeyboardInterrupt) as error:
+        report["error"] = str(error) or type(error).__name__
+        print(report["error"], file=sys.stderr)
+    finally:
+        (args.output / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print("{} ({}): {}".format(report["status"], report["sdn"], args.output / "report.json"))
+    return 0 if report["status"] == "complete" else 1
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mode", choices=("loopback", "mininet"), required=True)
+    parser.add_argument("--logic-repo", type=Path, required=True)
+    parser.add_argument("--network-repo", type=Path)
+    parser.add_argument("--openssl-dir", type=Path, required=True)
+    parser.add_argument("--ca", type=Path, required=True)
+    parser.add_argument("--cert", type=Path, required=True)
+    parser.add_argument("--key", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--server-name", default="qsno-server")
+    parser.add_argument("--profile", choices=("nominal", "degraded"), default="nominal")
+    args = parser.parse_args()
+    if args.mode == "mininet" and args.network_repo is None:
+        parser.error("--network-repo è obbligatorio per Mininet.")
+    try:
+        return run(args)
+    except (Exception, KeyboardInterrupt) as error:
+        print("Avvio rifiutato: {}".format(error), file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

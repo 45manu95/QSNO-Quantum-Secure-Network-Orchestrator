@@ -57,24 +57,26 @@ def stop_owned(process):
         process.wait(timeout=3)
 
 
-def preflight(repo, base, output):
+def verify_checkout(repo, commit):
+    git = command(["git", "-c", "safe.directory=" + str(repo), "-C", str(repo), "rev-parse", "HEAD"])
+    if git.returncode != 0 or git.stdout.strip() != commit:
+        raise RuntimeError("La copia {} deve essere alla revisione {}. Dettagli: {}".format(
+            repo, commit, git.stderr.strip() or git.stdout.strip()))
+    dirty = command(["git", "-c", "safe.directory=" + str(repo), "-C", str(repo), "status", "--porcelain", "--untracked-files=no"])
+    if dirty.returncode != 0 or dirty.stdout.strip():
+        raise RuntimeError("La copia {} contiene modifiche tracciate o non è leggibile.".format(repo))
+    return commit
+
+
+def preflight_network(repo, output):
     if sys.platform != "linux" or os.geteuid() != 0:
         raise RuntimeError("Esegui sulla VM Ubuntu usando sudo python3.")
-    required = [repo / "topology/qsno_topology.py", repo / "controller/sdn_client.py",
-                base / "qsno_tls.py", base / "openssl-3.5.9/bin/openssl",
-                base / "tls-lab/ca.crt", base / "tls-lab/server.crt", base / "tls-lab/server.key"]
-    for path in required:
+    for path in (repo / "topology/qsno_topology.py", repo / "controller/sdn_client.py"):
         if not path.is_file():
             raise RuntimeError("File necessario assente: {}".format(path))
     if output.exists():
         raise RuntimeError("La cartella dei risultati esiste gia. Scegli un nome nuovo: {}".format(output))
-    git = command(["git", "-c", "safe.directory=" + str(repo), "-C", str(repo), "rev-parse", "HEAD"])
-    if git.returncode != 0 or git.stdout.strip() != NETWORK_COMMIT:
-        raise RuntimeError("La copia della rete deve essere alla revisione {}. Dettagli: {}".format(
-            NETWORK_COMMIT, git.stderr.strip() or git.stdout.strip()))
-    dirty = command(["git", "-c", "safe.directory=" + str(repo), "-C", str(repo), "status", "--porcelain", "--untracked-files=no"])
-    if dirty.returncode != 0 or dirty.stdout.strip():
-        raise RuntimeError("La copia della rete contiene modifiche tracciate o non e leggibile; non la modifico.")
+    commit = verify_checkout(repo, NETWORK_COMMIT)
     ovs = command(["ovs-vsctl", "br-exists", "s1"])
     if ovs.returncode == 0:
         raise RuntimeError("Esiste gia s1: una rete potrebbe essere attiva. Coordinati con il collega; non la arresto.")
@@ -87,7 +89,16 @@ def preflight(repo, base, output):
         switches = json.load(response)
     if not isinstance(switches, list) or switches:
         raise RuntimeError("Ryu gestisce gia degli switch oppure restituisce uno stato inatteso. Non avvio un'altra rete.")
-    return git.stdout.strip()
+    return commit
+
+
+def preflight(repo, base, output):
+    required = [base / "qsno_tls.py", base / "openssl-3.5.9/bin/openssl",
+                base / "tls-lab/ca.crt", base / "tls-lab/server.crt", base / "tls-lab/server.key"]
+    for path in required:
+        if not path.is_file():
+            raise RuntimeError("File necessario assente: {}".format(path))
+    return preflight_network(repo, output)
 
 
 def run_check(args):

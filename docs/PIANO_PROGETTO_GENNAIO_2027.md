@@ -1,30 +1,46 @@
 # QSNO — Piano di completamento per l'esame di gennaio 2027
 
 **Autori:** Manuel Ganino e Roberto Di Bella  
-**Piano definito il:** 13 novembre 2026  
+**Piano iniziale:** 13 novembre 2026. **Revisione operativa:** 28 novembre 2026.
+
 **Consegna interna completa:** domenica 10 gennaio 2027  
 **Disponibilità concordata:** 8 ore a settimana per persona  
-**Obiettivo intermedio:** demo integrata e ripetibile entro il 13 dicembre; funzionalità congelate il 20 dicembre.
+**Traguardi:** prima prova reale dell'helper entro il 6 dicembre, demo integrata entro il 13 dicembre, campagna e chiusura delle funzionalità entro il 20 dicembre.
 
-## 0. Stato verificato e priorità al 19 novembre
+## 0. Da dove ripartiamo il 28 novembre
 
-Il risultato finale resta il QSNO automatico: un programma che riceve contesto/eventi, decide il profilo ammesso, controlla endpoint e rete e verifica l'esito. L'installazione delle librerie, i microbenchmark e i controlli di integrazione sono componenti e verifiche preparatorie a questo programma.
+La prossima prova deve mostrare un IoT che invia messaggi numerati sul classico. Dopo un allarme simulato, QSNO decide l'ibrido, verifica il blocco selettivo sullo switch e comanda all'helper di aprire la nuova connessione. Il server risponde a un messaggio su quella connessione e l'helper conferma l'esito. Il drone continua a trasmettere mentre l'IoT si riconnette.
 
-**Completato:** ambiente reale Ubuntu 20.04.1 LTS; OpenSSL 3.5.9 con TLS classico e ibrido verificati; liboqs 0.16.0 con ML-KEM-768, ML-DSA-44 e Falcon-512; 30 esecuzioni per algoritmo; prima integrazione TLS/Mininet/SDN con 12 controlli superati e uscita 0. La rete del collega A comprende topologia, quote CPU, profili di rete e blocco selettivo del servizio classico.
+| Evidenza disponibile | Responsabile | Riferimento GitHub |
+|---|---|---|
+| Topologia, quote CPU, profili nominale e degradato, regola selettiva per client | Roberto (A) | [SDN a `e8a2dd3`](https://github.com/45manu95/QSNO-Quantum-Secure-Network-Orchestrator/tree/e8a2dd3fc7c5baa3e1c084a068064e592761f706) |
+| Policy, eventi e telemetria, chiamante dell'helper, prove SDN sulla VM e misure pilota documentate | Roberto (A) | [Logica a `a6d7423`](https://github.com/45manu95/QSNO-Quantum-Secure-Network-Orchestrator/tree/a6d742320cd04f985701d7ab0e58d167b3fe4c41) |
+| OpenSSL 3.5.9, sonda TLS verificata sui due gruppi, 12/12 controlli nella topologia, liboqs 0.16.0 con 30 esecuzioni per algoritmo, contratto v1 ed esempi | Manuel (B) | [Crittografia a `9d031b1`](https://github.com/45manu95/QSNO-Quantum-Secure-Network-Orchestrator/tree/9d031b1a55d3ae35fa9700eb28c6d30f415907b6) |
 
-**Da sviluppare nel codice applicativo verificato:** motore di policy del QSNO, gestione degli stati e dell'evento di rischio, traffico continuativo con numeri di sequenza, passaggio automatico fra connessioni e campagna comparativa delle tre policy. La prima integrazione già riuscita apre nuove connessioni di prova e applica blocchi secondo una sequenza fissa: non costituisce ancora una decisione adattiva del QSNO.
+I 14 test della logica sono passati in locale con controller e helper simulati. Nei collaudi documentati sulla VM, la regola reale risulta `RULE_VERIFIED` e la transizione rimane `UNKNOWN` quando il socket dell'helper è indisponibile. Gli otto scenari JSON coincidono sui due branch. La dipendenza principale è quindi **server con risposte numerate → helper persistente → integrazione reale → campagna → consegna**.
 
-**Visibilità del codice:** la rete è pubblicata su `feature/sdn-infrastructure`; codice crittografico, istruzioni e risultati sono raccolti su `feature/crypto-integration`, per la revisione comune prima dell'integrazione su `develop`. Il 19 novembre è stato controllato l'archivio originale della VM: 90 output grezzi, 270 misure, riepilogo statistico ricalcolato e report Mininet con 12/12 controlli superati.
+Il [primo report](REPORT_01_2026-11-23.md) resta il riferimento per le verifiche del 18 novembre. Verificare con il collega se l'aggiornamento è stato inviato e se il docente ha risposto sul perimetro. I prossimi aggiornamenti sono previsti il 7 e 21 dicembre e il 4 gennaio.
 
-**Primo aggiornamento al docente proposto:** lunedì 23 novembre; successivi ogni 14 giorni: 7 e 21 dicembre, 4 gennaio. Consegna interna finale il 10 gennaio. Ogni aggiornamento deve mostrare codice, una prova e un risultato, distinguendo lavoro concluso e lavoro successivo. La preparazione del report rientra nelle ore di documentazione/coordinamento già previste.
+### Avanzamento al 3 dicembre
 
-Il percorso operativo sintetico è in `docs/QUADRO_PROGETTO_E_REPORT.md`. Il primo report è predisposto in `docs/REPORT_01_2026-11-23.md`, come bozza basata sulle verifiche disponibili al 18 novembre.
+| Fase | Stato e criterio di completamento |
+|---|---|
+| Laboratorio e misure iniziali | Completata. VM, TLS, liboqs, prime misure e 12 controlli Mininet sui componenti. |
+| Rete, policy e contratto | Completata per la prima demo. Roberto ha pubblicato motore decisionale e chiamante. Il formato dei messaggi è stato usato da entrambe le parti. |
+| Helper persistente e collaudo locale | Completata. Con codice reale dei due componenti, l'IoT passa all'ibrido e il drone resta sulla stessa connessione. I log distinguono i due ACK. |
+| Demo integrata su Mininet, entro il 13 dicembre | In corso. Serve una finestra con VM raggiungibile e Ryu disponibile. Il runner è pronto per verificare il blocco effettivo della porta classica e gli ACK dei due client. |
+| Campagna comparativa, entro il 20 dicembre | Da fare dopo la demo sulla VM. Primo blocco da 120 prove, poi estensione a 360 se il pilota e la finestra sulla VM lo consentono. |
+| Relazione e grafici, entro il 27 dicembre | Da completare raccogliendo dati, limiti ed evidenze riproducibili. |
+| Slide e demo registrata, entro il 3 gennaio | Da preparare sulla versione candidata. |
+| Verifica e consegna, 10 gennaio | Prove orali, correzioni e revisione finale condivisa. |
+
+Il collaudo attuale usa collegamenti TLS reali sul Mac e un esito SDN simulato. Il primo aggiornamento utile può mostrare questa evidenza, il runner per la VM e il controllo ancora da eseguire sullo switch. Per la campagna completa, nella logica di Roberto va esportato `event_received_ns` per correlare allarme e primo ACK ibrido.
 
 ## 1. Risultato da consegnare
 
 Un prototipo riproducibile su VM Linux che gestisce due client emulati, IoT e drone, collegati a un server tramite uno switch SDN. QSNO seleziona un profilo di scambio chiavi TLS in base a requisiti di sicurezza, capacità dichiarate, condizioni della rete e batteria simulata. Un evento di rischio simulato impone il profilo ibrido; il controller impedisce di continuare a usare il servizio classico quando non è più consentito. Gli endpoint aprono una nuova connessione e QSNO verifica l'esito prima di dichiarare completata la transizione.
 
-La consegna comprende codice, ambiente riproducibile, configurazioni, test essenziali, dati grezzi, grafici, relazione, slide, istruzioni della demo e una registrazione di riserva. La modifica delle funzioni previste dalla proposta va chiarita con il docente nella prima settimana: questo piano realizza TLS e tiene IPsec fuori dal percorso obbligatorio.
+La consegna comprende codice, ambiente riproducibile, configurazioni, test essenziali, dati grezzi, grafici, relazione, slide, istruzioni della demo e una registrazione di riserva. Il calendario assume TLS 1.3 come integrazione principale e un evento IDS simulato. Chiedere al primo contatto utile con il docente se IPsec e IDS reale possono rientrare negli sviluppi futuri, se il perimetro è ancora aperto.
 
 ### Ambito obbligatorio
 
@@ -53,30 +69,27 @@ Non si scrivono primitive crittografiche, combinatori ibridi o protocolli person
 
 Le 8 ore settimanali sono disponibilità complessiva, comprensiva di coordinamento, studio, sviluppo, test e scrittura. Per le settimane festive il carico pianificato viene ridotto. Le ore di esecuzione automatica degli esperimenti non sono tutte ore di lavoro umano, ma richiedono una finestra sulla VM.
 
-| Periodo | Capacità del team | Lavoro pianificato | Riserva |
+| Periodo residuo | Ore disponibili del team | Lavoro pianificato | Riserva |
 |---|---:|---:|---:|
-| 13–15 novembre | 4 h | 3 h | 1 h |
-| 16–22 novembre | 16 h | 13 h | 3 h |
-| 23–29 novembre | 16 h | 14 h | 2 h |
 | 30 novembre–6 dicembre | 16 h | 14 h | 2 h |
 | 7–13 dicembre | 16 h | 14 h | 2 h |
 | 14–20 dicembre | 16 h | 14 h | 2 h |
 | 21–27 dicembre | 8 h | 6 h | 2 h |
 | 28 dicembre–3 gennaio | 8 h | 6 h | 2 h |
 | 4–10 gennaio | 16 h | 12 h | 4 h |
-| **Totale** | **116 h** | **96 h** | **20 h** |
+| **Totale dal 30 novembre** | **80 h** | **66 h** | **14 h** |
 
-Il carico pianificato è circa 48 ore a persona, con altre 10 ore a persona di riserva. Non è una stima da rispettare a ogni costo: se un'attività supera la previsione, si usa la riserva oppure si riducono le estensioni e la complessità, mantenendo l'intero percorso dimostrativo.
+Il carico pianificato è di 33 ore a persona con 7 di riserva, assumendo 4 ore disponibili a testa in ciascuna delle due settimane festive. Studio per l'esame, coordinamento, report e prove orali rientrano in queste ore.
 
 ## 3. Divisione del lavoro e collaborazione
 
-I nomi A e B sono ruoli da assegnare a Manuel e Roberto, senza presumere le rispettive preferenze.
+Roberto è A, responsabile di rete e orchestratore. Manuel è B, responsabile dell'helper e del traffico TLS.
 
 | Area | Responsabile A — rete e controllo | Responsabile B — crittografia ed esperimenti |
 |---|---|---|
 | Ambiente | Mininet, OVS, controller, accesso alla VM | OpenSSL, liboqs, build e dipendenze |
 | Prototipo | Topologia, motore QSNO, regole OpenFlow | Servizi TLS, helper client, verifica del gruppo negoziato |
-| Misure | Eventi, tempi della decisione e applicazione SDN | Apertura canale, CPU/RAM, traffico e raccolta dati |
+| Misure | Driver di scenario, eventi, tempi della decisione e verifica SDN | Apertura del canale, risposte applicative, interruzione, controllo dei dati e grafici |
 | Relazione | Architettura, policy, minacce e limiti SDN | Primitive, metodologia, risultati e grafici |
 | Consegna | Avvio, reset, sceneggiatura della demo | Riproducibilità dello stack, dati, registrazione |
 
@@ -84,7 +97,7 @@ Ogni componente ha un responsabile, ma l'altro studente lo deve saper avviare e 
 
 **Ritmo ordinario per persona:** circa 30 minuti di coordinamento, due sessioni da 2 ore di lavoro autonomo, circa 2 ore di integrazione/verifica e circa 1,5 ore di documentazione o riserva. Nelle settimane festive: circa 4 ore a testa disponibili, 3 pianificate.
 
-**Git e VM condivisa:** usare due directory di lavoro distinte, tramite cloni separati o worktree; due sessioni SSH nella stessa directory condividerebbero il branch attivo. Conservare i branch previsti, con PR verso `develop` e revisione dell'altro studente. `main` riceve soltanto milestone verificate. Niente build, benchmark pesanti o due istanze Mininet concorrenti durante le misure. Prenotare le finestre sulla VM in una nota condivisa.
+**Git e VM condivisa.** Usare directory distinte per le sessioni di lavoro. Entro il 13 dicembre preparare la revisione comune dei tre branch e verificare la demo integrata su `develop` dopo le PR. Risolvere nel merge eventuali differenze nei README e tenere la copia condivisa degli esempi JSON. Usare la stessa revisione integrata per tutte le prove della campagna. Concordare una finestra esclusiva sulla VM per misure, avvio e ripristino. La revisione di consegna passa da `develop` a `main` dopo le prove finali.
 
 **Issue:** ogni attività deve indicare responsabile, risultato atteso, verifica, stima e dipendenze. Nessuna PR deve limitarsi a «compila»: allegare il controllo funzionale rilevante e aggiornare la documentazione quando cambia l'uso.
 
@@ -121,17 +134,17 @@ Il controller applica ACL per client e servizio. Le regole di blocco devono prev
 
 Tailscale e SSH servono all'amministrazione e non sono parte del percorso dei pacchetti dell'esperimento. Per il PoC il canale di gestione può usare comunicazione locale con permessi restrittivi e interfacce limitate al laboratorio. Una soluzione semplice è usare socket Unix per QSNO/helper; l'interfaccia del controller deve essere accessibile soltanto al processo di gestione autorizzato. Il modello di minaccia considera attendibili VM, amministratori e processi di controllo; compromissione root, falsificazione dell'identità del nodo e sicurezza di una distribuzione remota sono fuori ambito.
 
-### Stack da fissare entro il 22 novembre
+### Stack del laboratorio
 
 - Ubuntu 20.04.1 LTS effettivamente verificata sulla VM condivisa, con 2 CPU virtuali e circa 4 GiB di RAM. La precedente indicazione 22.04 derivava dal recap iniziale; l'ambiente operativo è stato accertato il 18 novembre.
 - Mininet, OVS e OpenFlow 1.3 con un test esplicito del controller remoto.
-- Ryu se l'ambiente funziona in modo riproducibile; OS-Ken come alternativa tecnica, da concordare con il docente se Ryu è un vincolo del corso. Il repository Ryu dichiara di non essere mantenuto: non dedicare una settimana a risolverne le dipendenze.
-- OpenSSL della linea 3.5, con una patch mantenuta selezionata, verificata e fissata nella prima settimana; installazione isolata che non sostituisce l'OpenSSL di sistema.
-- liboqs da release/tag fissato con SHA e opzioni di build registrati. Selezionare gli algoritmi necessari e limitare il parallelismo della compilazione alle risorse disponibili.
+- Ryu nell'ambiente già collaudato con Mininet e Open vSwitch. Registrare le versioni effettive nell'avvio delle prove.
+- OpenSSL 3.5.9 installato e verificato separatamente dall'OpenSSL di sistema.
+- liboqs 0.16.0, con versione, opzioni di build e algoritmi registrati nei metadati delle prove.
 - `oqs-provider` soltanto se serve per gli algoritmi effettivamente sperimentati. OpenSSL 3.5 fornisce ML-KEM/ML-DSA nativi: i risultati TLS nativi e i microbenchmark liboqs devono essere etichettati come implementazioni diverse.
 - Python per orchestrazione, helper, raccolta e analisi, con dipendenze fissate.
 
-Gli strumenti OpenSSL `s_client` e `s_server` servono per i primi test e possono essere pilotati dai helper per il servizio dimostrativo. Entro il 29 novembre verificare che l'interfaccia scelta consenta messaggi applicativi, timeout e prova del gruppo negoziato; se non basta, realizzare un piccolo client/server usando le API OpenSSL, senza cambiare primitive o protocollo. Questa decisione deve avvenire prima dell'integrazione.
+La sonda attuale rimane uno strumento di verifica. Per il traffico persistente, nella prima sessione Manuel prova un client/server applicativo sullo stack già installato. Il criterio di scelta è poter scambiare più messaggi sulla stessa connessione, imporre i due profili, osservare il gruppo effettivo, verificare il server e limitare le attese. Un piccolo client/server in C collegato a OpenSSL 3.5.9 è una soluzione concreta se l'interfaccia di prova non consente queste verifiche. La funzione `SSL_get0_group_name` legge il gruppo della sessione stabilita. [Documentazione OpenSSL 3.5](https://docs.openssl.org/3.5/man3/SSL_get0_group_name/).
 
 ## 5. Policy, stati e interfacce
 
@@ -161,112 +174,90 @@ Non è necessario stimare automaticamente la capacità hardware. La lista delle 
 4. Negli altri casi compatibili: preferire `HYBRID`.
 5. L'allarme alto resta attivo fino a un reset esplicito; un messaggio di rischio basso non causa da solo un downgrade.
 
-Le soglie sono parametri del PoC, non conclusioni scientifiche. Valori iniziali possibili: batteria sotto il 30% e permanenza minima nello stato di 10 secondi. La condizione «rete vincolata» viene associata al profilo di test, con parametri espliciti. L'adeguatezza prestazionale di questa scelta è un'ipotesi da valutare: QSNO potrebbe non ottenere vantaggi in tutti gli scenari.
+La logica pubblicata usa una soglia di batteria strettamente sotto il 30%. Per i cambi ordinari guidati dalla telemetria richiede un secondo campione coerente e più recente dopo una finestra predefinita di 10 secondi. Per la campagna salvare sia la condizione dichiarata alla policy sia quella configurata in Mininet.
 
 ### Stati minimi
 
-`CLASSIC_ACTIVE`, `HYBRID_ACTIVE`, `TRANSITION`, `BLOCKED`. Conservare separatamente `desired_profile` e `observed_profile`; un comando inviato non equivale a una transizione riuscita.
+L'helper espone `IDLE`, `CLASSIC_ACTIVE`, `HYBRID_ACTIVE`, `TRANSITION` e `BLOCKED`. QSNO conserva separatamente `desired_profile`, profilo osservato ed esito di verifica SDN. Usa `UNKNOWN` quando manca conferma dell'esito.
 
 ### Sequenza di transizione verso il profilo obbligatorio
 
 1. Validare evento, target e capacità; generare una versione della policy.
 2. Registrare decisione e profilo richiesto con un orologio monotono.
-3. Chiedere al controller di consentire il servizio ibrido e vietare quello classico per il client; attendere la conferma di elaborazione OpenFlow prevista e verificare anche l'effetto sul traffico.
+3. Chiedere al controller di bloccare la porta classica per quel client. Usare `RULE_VERIFIED` dalle statistiche dello switch e verificare separatamente il blocco sul traffico. Il servizio ibrido è già disponibile.
 4. Fermare l'uso della vecchia connessione e chiedere al helper di aprirne una nuova con il profilo richiesto.
 5. Verificare certificato, gruppo negoziato e ricezione di una risposta applicativa.
 6. Registrare `HYBRID_ACTIVE` soltanto dopo tali verifiche.
-7. Se scade il timeout configurato o fallisce la verifica, registrare `BLOCKED`, con tentativi limitati e senza riaprire il classico vietato.
+7. Su fallimento confermato con traffico fermo, registrare `BLOCKED`. Su risposta assente o incoerente, interrogare l'helper e mantenere `UNKNOWN` finché manca conferma. In entrambi i casi preservare il blocco SDN richiesto. Il ripristino del classico richiede una decisione esplicita che lo consenta.
 
 La prima versione accetta un'interruzione breve e la misura. Non promette una rinegoziazione TLS 1.3 sulla stessa connessione. `KeyUpdate` non viene usato per simulare un cambio di KEM.
 
-### Contratto fra i componenti, da fissare entro il 22 novembre
+### Contratto fra i componenti
 
-Il [contratto QSNO ↔ helper v1](CONTRATTO_QSNO_HELPER_V1.md), proposto il 19 novembre con [esempi JSON](../contracts/qsno-helper-v1.examples.json), precisa richieste, risposte, trasporto locale, timeout e gestione dei duplicati. È una specifica per lo sviluppo; il servizio helper persistente deve ancora essere implementato. Per gli eventi IDS e la telemetria di scenario restano da fissare le rispettive interfacce.
+Il [contratto QSNO ↔ helper v1](CONTRATTO_QSNO_HELPER_V1.md), rivisto il 20 novembre con [esempi JSON](../contracts/qsno-helper-v1.examples.json), è la base comune per `get_status`, `set_profile` e `stop` su socket Unix. Nella prima riunione allineare esiti, permessi e percorsi dei socket. Il lettore di Roberto accetta eventi JSONL con `event_id`, `target_id`, `severity`, `source` e `timestamp`. Un evento `telemetry` aggiunge `battery_pct` e `network`. Le capacità dei peer sono configurate all'avvio del lettore.
 
-La bozza iniziale identificava questi campi concettuali; per QSNO ↔ helper prevalgono ora nomi e struttura del documento v1:
+Manuel definisce anche il formato applicativo dei messaggi tra helper e server. La risposta del server deve corrispondere a prova, client, connessione e sequenza attesa. Questo formato serve per misurare il traffico e resta distinto dal JSON di controllo tra QSNO e helper.
 
-- Evento: `event_id`, `target_id`, `severity`, `source`, `timestamp`.
-- Richiesta: `policy_id`, `target_id`, `required_profile`, `reason`, `timeout_ms`.
-- Esito: `policy_id`, `status`, `observed_group`, `certificate_ok`, `application_ack`, `error`.
-- Telemetria: `target_id`, `battery_simulated`, `network_profile`, `cpu_quota`, `supported_profiles`.
+## 6. Calendario operativo e criteri di completamento
 
-Eventi duplicati non devono generare riconnessioni ripetute; dati malformati, target sconosciuti e comandi arbitrari vanno rifiutati. Un nuovo evento alto deve essere trattato prontamente, mentre i cambiamenti non urgenti usano un tempo di stabilizzazione per evitare oscillazioni.
+### 30 novembre–6 dicembre — prima prova reale dell'helper
 
-## 6. Calendario operativo e verifiche di completamento
+**Manuel (7 h).** 1 h per leggere `qsno_tls.py` seguendo un collegamento dal comando OpenSSL al risultato. 3 h per prototipare il piccolo client/server TLS e far rispondere il server a più messaggi numerati sulla stessa connessione, prima in classico e poi in ibrido. 2 h per aprire il socket dell'helper, restituire `IDLE` con `get_status` e provare una prima richiesta `set_profile` manuale. 1 h per confronto con Roberto, appunti e preparazione del report.
 
-### 13–15 novembre — avvio e scelte, 3 ore team
+**Roberto (7 h).** 2 h per preparare l'avvio comune a partire dalla topologia, da Ryu e dal chiamante già pubblicati. 2 h per verificare le risposte che il chiamante dovrà interpretare con l'helper reale, comprese risposta assente, lettura successiva dello stato e fallimento confermato. 2 h per preparare scenario iniziale, log e reset della prova. 1 h per allineamento, verifica congiunta e report.
 
-**Insieme:** assegnare A/B; trasformare il piano in una checklist locale o issue; confermare la disponibilità della VM; predisporre directory Git separate; scegliere il percorso TLS e annotare le differenze rispetto alla proposta.
+**Prova di chiusura, 6 dicembre.** Il client vede più risposte sullo stesso canale, osserva entrambi i gruppi e verifica il certificato. Una richiesta manuale raggiunge l'helper reale sul socket e produce evidenze TLS e applicative controllabili. Registrare ciò che funziona per il report del 7 dicembre. Il risultato didattico di Manuel è spiegare la differenza fra una singola sonda e una connessione che resta aperta.
 
-**Risultato:** ruoli assegnati, backlog ordinato, piano leggibile da entrambi. Preparare la richiesta di allineamento al docente; l'invio è una vostra attività, non un prerequisito per i lavori di ambiente.
+### 7–13 dicembre — primo QSNO completo su Mininet
 
-### 16–22 novembre — ambiente e prove separate, 13 ore team
+**Manuel (7 h).** Completare il ciclo di connessione e lo stato dell'helper con `set_profile`, `get_status`, `stop`, timeout dal contratto ed esiti verificabili. Verificare che, al cambio, il primo ACK appartenga alla nuova connessione e che le sequenze continuino da dove erano arrivate. Provare almeno un certificato rifiutato e un nuovo collegamento che scade.
 
-**A, circa 6,5 ore:** verificare controller remoto, OpenFlow 1.3, accesso SSH; creare topologia base e configurazione degli host; scrivere avvio e pulizia; documentare risorse della VM.
+**Roberto (7 h).** Collegare il chiamante al socket dell'helper reale e riusare policy e client SDN. Verificare il blocco della porta classica per il solo IoT, la continuità del drone, la correlazione di `run_id` e `policy_version` e il ripristino della prova. Definire come recuperare uno stato `UNKNOWN` se la stessa decisione resta desiderata e il socket torna disponibile.
 
-**B, circa 6,5 ore:** fissare OpenSSL/liboqs e percorso di installazione; generare CA/certificato di laboratorio; eseguire handshake classico e ibrido fuori da Mininet con verifica del server; predisporre un primo test liboqs; registrare versioni e comandi.
+**Prova di chiusura, 13 dicembre.** Da un avvio pulito, l'IoT parte in classico e il drone comunica. Un evento alto induce automaticamente decisione, blocco, riconnessione e primo ACK ibrido verificato. Dopo l'evento, una prova autorizzata sul solo servizio classico dell'IoT mostra l'effetto del blocco. Ripetere lo scenario da stato pulito e provare almeno un fallimento con blocco conservato. Se l'integrazione slitta, concentrare la riserva su un solo cambio `CLASSIC → HYBRID` dell'IoT e completarlo prima della campagna.
 
-**Insieme:** definire messaggi fra componenti e profili TLS; confermare con il docente l'ambito del PoC. Tutte le attività rientrano nelle 13 ore.
+### 14–20 dicembre — robustezza, esperimenti e chiusura delle funzionalità
 
-**Milestone M1, 22 novembre:** rete a tre host funzionante e controller remoto verificato; handshake ibrido reale funzionante separatamente; versioni riproducibili. `pingall` da solo non dimostra il funzionamento di Ryu.
+**Roberto (7 h).** Preparare e avviare il runner delle tre strategie, verificare configurazioni di rete, log delle regole, pulizia tra prove ed esclusività della VM. Eseguire i casi duplicato, capacità mancanti e reset. Annotare architettura, policy ed enforcement per la relazione.
 
-### 23–29 novembre — traffico TLS nella topologia, 14 ore team
+**Manuel (7 h).** Verificare gestione di ACK mancanti, profilo fallito e cambi sulle due tipologie di client. Salvare istanti e sequenze, controllare i risultati e produrre le prime figure. Scrivere metodologia TLS e distinguere microbenchmark, sonda e prova applicativa.
 
-**A, circa 7 ore:** aggiungere profili di link e quota CPU; verificare la compatibilità del meccanismo CPU con il sistema della VM; implementare un primo comando per consentire/bloccare una porta TLS per client; assicurare che non venga aggirato da flussi già presenti.
+**Prova di chiusura, 20 dicembre.** Entrambi eseguono la demo dal README. Campagna con almeno un blocco bilanciato completo e risultati leggibili, obiettivo 360 prove se il pilota e la finestra sulla VM lo permettono. Con prove da 20 secondi, 360 esecuzioni occupano almeno due ore di VM, oltre a preparazione, ripristino e tempo di attesa. Usare il pilota per prenotare una finestra realistica. Salvare revisione, configurazione, dati e primi grafici. Da questa data la priorità passa a correzioni, analisi e materiali d'esame.
 
-**B, circa 7 ore:** avviare i due servizi TLS su `h_server`; implementare helper client, sequenze di messaggi e riconnessione manuale; verificare gruppo e certificato; completare i test liboqs e raccogliere primi campioni ML-KEM/ML-DSA/Falcon.
+### 21–27 dicembre — analisi e relazione, 3 h a testa
 
-**Milestone M2, 29 novembre:** IoT e drone scambiano messaggi su entrambi i profili nella rete Mininet; un comando manuale cambia connessione; il blocco SDN impedisce il servizio vietato. I messaggi contengono numeri di sequenza per osservare perdita e ripresa del servizio.
+**Roberto.** Scrivere modello di minaccia, architettura, scelta della policy e osservazioni SDN. Controllare che la relazione attribuisca correttamente gli esiti al controller e agli endpoint.
 
-### 30 novembre–6 dicembre — integrazione QSNO, 14 ore team
+**Manuel.** Rifinire grafici e parte crittografica, discutere variabilità, timeout, limiti della VM e differenze con BB84. Verificare in coppia i conteggi prima di fissare i risultati.
 
-**A, circa 7 ore:** implementare motore di policy, stati, validazione degli eventi e integrazione col controller; aggiungere conferma e versionamento della policy; testare priorità e requisito minimo.
+**Prova di chiusura, 27 dicembre.** Bozza completa della relazione con collegamenti a codice, dati e grafici rigenerabili. Corredare ogni risultato principale con scenario, metrica, unità e denominatore.
 
-**B, circa 7 ore:** collegare helper e orchestratore; implementare timeout, esiti e verifica del gruppo osservato; aggiungere log strutturati e driver di scenario; raccogliere i tempi principali.
+### 28 dicembre–3 gennaio — riproducibilità e materiali d'esame, 3 h a testa
 
-**Milestone M3, 6 dicembre:** un evento alto simulato causa automaticamente blocco del classico, nuova connessione ibrida e conferma applicativa. Se il nuovo profilo fallisce, il sistema resta bloccato e lo segnala. Nessun passaggio manuale durante la transizione principale.
+**Roberto.** Preparare guida di avvio, arresto e ripristino e l'ordine dei passaggi della demo.
 
-### 7–13 dicembre — robustezza e demo completa, 14 ore team
+**Manuel.** Verificare dipendenze, configurazione e generazione dei certificati di laboratorio su ambiente noto. Preparare figure, slide e registrazione di riserva con Roberto.
 
-**A, circa 7 ore:** testare capacità mancanti, eventi duplicati, protezione da downgrade e modifica delle condizioni; verificare il mantenimento delle regole SDN e preparare sceneggiatura/diagnostica.
+**Prova di chiusura, 3 gennaio.** Revisione candidata identificata. Relazione riletta, slide in bozza, dati archiviati e demo fatta partire da chi non ha scritto lo script. Inviare l'aggiornamento previsto per il 4 gennaio.
 
-**B, circa 7 ore:** stabilizzare raccolta dati, verifica dei certificati e classificazione degli errori; preparare matrice degli esperimenti e grafici su dati pilota; eseguire prove ripetute con A.
+### 4–10 gennaio — consegna e prova orale, 6 h a testa
 
-**Milestone M4, 13 dicembre:** demo eseguita da entrambi da uno stato pulito, per tre prove consecutive senza interventi correttivi sul codice; casi di errore essenziali verificati; protocollo degli esperimenti fissato.
+**Insieme.** Provare l'esposizione due volte, scambiando chi spiega rete e crittografia. Chiudere le correzioni, identificare la revisione finale condivisa, esportare relazione e slide e verificare il backup di demo e dati.
 
-### 14–20 dicembre — esperimenti e congelamento delle funzionalità, 14 ore team
+**Prova di chiusura, 10 gennaio.** Versione finale su `main` tramite il flusso concordato con revisione dei due studenti, tag di consegna, README verificato, relazione, slide, grafici rigenerabili e demo registrata.
 
-**A, circa 7 ore:** eseguire scenari e verificare enforcement/tempi; completare architettura, policy e modello di minaccia nella relazione; analizzare le anomalie con B.
+### Come studia Manuel mentre sviluppa
 
-**B, circa 7 ore:** condurre la campagna automatizzata, microbenchmark e controlli dei dati; produrre grafici provvisori; scrivere ambiente, metodologia e risultati preliminari.
+Per ogni passaggio tenere tre note brevi: cosa entra nel codice, quale decisione o verifica esegue, quale riga di log la dimostra. In ogni settimana ordinaria dedicare circa un'ora, già nel budget, alla teoria legata al codice di quella settimana.
 
-**Milestone M5, 20 dicembre:** campagna principale completata, dati grezzi conservati, grafici rigenerabili e prima bozza sostanziale della relazione. Congelare le funzionalità; da qui in avanti solo correzioni, analisi e preparazione della consegna.
+| Settimana | Domanda da saper spiegare con i vostri dati |
+|---|---|
+| 30 novembre | Che cosa fanno X25519, ML-KEM, ECDSA e AES-GCM nell'esperimento? Dove vediamo ciascuno nel risultato di OpenSSL? |
+| 7 dicembre | Perché il gruppo si verifica durante l'apertura di una nuova connessione? Come dimostri che il server ha risposto proprio sul nuovo canale? |
+| 14 dicembre | Che cosa prova `RULE_VERIFIED`? Che differenza c'è fra `BLOCKED`, `UNKNOWN` e `HYBRID_ACTIVE`? |
+| 21 dicembre | Qual è la differenza fra il tempo di una primitiva liboqs, il tempo della sonda e il tempo di ripresa del servizio? |
+| 28 dicembre–10 gennaio | In che cosa la crittografia post-quantistica del progetto differisce da BB84? Quali conclusioni sostengono i grafici e con quali limiti? |
 
-### 21–27 dicembre — analisi e relazione, 6 ore team
-
-**A, circa 3 ore:** rileggere risultati e limiti; completare le parti SDN/policy e spiegare i casi di blocco.
-
-**B, circa 3 ore:** completare grafici/tabelle e parti crittografiche; distinguere dati misurati da variabili simulate; correggere le generalizzazioni dell'analisi preventiva.
-
-**Milestone M6, 27 dicembre:** bozza completa della relazione, con risultati e conclusioni coerenti con i dati. Ripetere misure soltanto se emergono errori o lacune materiali.
-
-### 28 dicembre–3 gennaio — riproducibilità e materiali d'esame, 6 ore team
-
-**A, circa 3 ore:** verificare README, comandi di avvio/reset, guida della demo e ordine delle slide.
-
-**B, circa 3 ore:** verificare installazione/build in ambiente pulito o snapshot controllato; rifinire grafici e creare la registrazione della demo.
-
-**Insieme:** lettura incrociata e prova orale, comprese nelle ore previste.
-
-**Milestone M7, 3 gennaio:** release candidata, relazione completa, slide in bozza, demo registrata e procedura riproducibile verificata. Se il controllo richiede più tempo, usare la riserva disponibile prima di aggiungere qualsiasi estensione.
-
-### 4–10 gennaio — consegna finale, 12 ore team
-
-**A, circa 6 ore:** correggere gli ultimi problemi di rete/avvio; finalizzare relazione e slide con B; condurre una prova completa dell'esposizione.
-
-**B, circa 6 ore:** verificare dati e pacchetto di consegna; finalizzare la registrazione e i grafici; condurre una seconda prova completa con ruoli scambiati.
-
-**Milestone M8, 10 gennaio:** versione finale su `main` secondo il vostro flusso, tag `v1.0.0`, relazione e slide esportate, dati/grafici disponibili, backup offline e demo funzionante da snapshot noto. Merge, tag e pubblicazione sono attività da eseguire al momento opportuno; questo documento non le esegue.
 
 ## 7. Esperimenti: cosa dimostrare e come
 
@@ -295,21 +286,19 @@ Il link server–switch resta uguale nelle prove. Il ritardo nella tabella non �
 - Tre policy: classica fissa, ibrida fissa, adattiva.
 - Due profili client: IoT e drone.
 - Due condizioni di rete: nominale e degradata.
-- Almeno 30 ripetizioni per combinazione: **360 prove** complessive.
-- Prove seriali, con ordine mescolato e seed/ordine salvati; niente compilazioni o carichi estranei durante le misure.
-- Ogni prova usa lo stesso carico, per esempio messaggi numerati di circa 1 KiB ogni 500 ms per 20 secondi, con evento al secondo 10. Validare la durata nelle prove pilota prima di fissarla.
-- Una nuova connessione per prova; evitare resumption e 0-RTT nel confronto principale.
+- Le combinazioni sono **12**. Eseguire un pilota, poi un primo blocco bilanciato da **10 ripetizioni per combinazione (120 prove)**. Puntare a tre blocchi completi, **30 per combinazione (360 prove)**, se il pilota conferma tempi e stabilità. Se si ferma la raccolta, pubblicare il numero effettivo di tentativi e di esiti validi per combinazione.
+- Eseguire le prove in serie con ordine mescolato e seed salvato per ogni blocco. Usare una finestra esclusiva sulla VM e uno stato iniziale controllato a ogni prova.
+- Usare lo stesso carico in tutte le strategie. Il pilota parte da messaggi numerati di circa 1 KiB ogni 500 ms per 20 secondi, con evento al secondo 10. Fissare i valori dopo aver misurato il tempo di avvio e verificato che la finestra dopo l'evento consenta di osservare anche i timeout. Se la connessione iniziale fallisce, registrare il fallimento della prova.
+- Aprire una nuova connessione all'inizio di ciascuna prova e dopo un cambio di profilo. Usare handshake completi, senza resumption o 0-RTT nel confronto principale.
 
-La classica fissa è un riferimento sperimentale: al segnale alto continua a usare il classico e viene classificata come non conforme al nuovo requisito. Non è una policy di produzione proposta. L'ibrida fissa può essere già conforme senza alcuna transizione. Nell'adattiva il profilo iniziale dipende dal contesto; un evento che trova già attivo l'ibrido è un caso senza transizione, da registrare senza inventare un tempo di handshake pari a zero.
-
-Per misurare specificamente la transizione di entrambi i client, aggiungere una serie controllata con stato iniziale classico esplicitamente consentito e successivo requisito ibrido: 30 ripetizioni per client nella condizione nominale, se la campagna principale non fornisce già campioni sufficienti. Usare le prove della campagna principale quando coincidono; evitare duplicazioni inutili.
+La strategia classica fissa è un riferimento di laboratorio. Continua sul classico dopo l'evento e risulta non conforme al requisito ibrido. L'ibrida fissa parte già conforme e registra «nessun cambio». Per l'adattiva impostare rischio iniziale basso, minimo `CLASSIC` e batteria simulata al 25% in entrambi i client. Questo rende il classico inizialmente ammesso e selezionato secondo la policy attuale, anche su rete nominale. Lo stesso evento alto impone poi l'ibrido in tutte le celle adattive. Salvare eventuali casi senza transizione come tali, con metrica di transizione non applicabile. I casi di telemetria con soglia e stabilizzazione appartengono alle prove funzionali.
 
 ### Microbenchmark crittografici
 
 - ML-KEM-768: key generation, encapsulation e decapsulation.
 - ML-DSA-44 e Falcon-512: key generation, firma e verifica.
 - Registrare livello di sicurezza dichiarato, dimensioni, implementazione, opzioni di build, istruzioni CPU e numero di iterazioni.
-- Usare gli strumenti di benchmark/test della release liboqs scelta; effettuare un breve warm-up ed esecuzioni ripetute con numero di operazioni dichiarato.
+- Riutilizzare la serie liboqs già verificata del 18 novembre, 30 esecuzioni per algoritmo. Documentare configurazione e numerosità dai file originali. [Risultati delle primitive](../crypto/results/verified-2026-11-18/README.md).
 - Separare questi risultati da quelli TLS/OpenSSL. Non sommare direttamente tempi provenienti da implementazioni diverse per predire un handshake.
 
 ### Metriche e definizioni
@@ -319,17 +308,17 @@ Per misurare specificamente la transizione di entrambi i client, aggiungere una 
 | Apertura del canale | Tempo fra richiesta di connessione e TLS pronto; se include avvio del processo/TCP, dichiararlo nel nome e nel report |
 | Handshake TLS puro | Riportarlo solo se gli istanti di inizio/fine TLS sono effettivamente strumentati, non come sinonimo del tempo totale di comando |
 | Tempo di decisione | Da ricezione dell'evento valido a policy decisa |
-| Tempo di applicazione SDN | Da invio della modifica a conferma del controller/switch, con verifica funzionale separata |
-| Tempo di reazione completo | Da ricezione dell'evento alla prima risposta applicativa valida sul profilo richiesto |
-| Interruzione osservata | Distanza temporale fra ultima risposta prima della transizione e prima risposta dopo; riportare anche la cadenza normale dei messaggi |
+| Tempo fino alla verifica SDN | Da ricezione dell'evento fino a `RULE_VERIFIED` tramite statistiche dei flussi. Indicare separatamente il controllo di raggiungibilità |
+| Tempo di reazione completo | Da ricezione dell'evento alla prima risposta applicativa valida sul nuovo canale ibrido |
+| Intervallo fra risposte | Dall'ultimo ACK classico al primo ACK ibrido sullo stesso client. Confrontare con la cadenza normale e indicare a parte le sequenze inviate senza conferma |
 | Traffico | Byte/pacchetti del flusso nella finestra definita, ricavati da pcap o contatori con filtro e livello di conteggio dichiarati |
 | CPU e RAM | CPU user/system e picco RSS del processo pertinente; distinguere helper, applicazione e controller |
 | Esito | Successo, timeout, certificato rifiutato, profilo incompatibile, gruppo inatteso o blocco previsto |
 | Conformità | Profilo osservato soddisfa il requisito corrente; eventuale finestra prima dell'enforcement misurata esplicitamente |
 
-Usare un orologio monotono comune per gli eventi locali alla VM. Salvare almeno `run_id`, commit, versione software, scenario, client, policy, gruppo richiesto/osservato, tempi, esito e motivo dell'errore. Non eliminare i timeout dalle tabelle: riportare tasso di successo e distribuzioni dei tempi con numerosità esplicita.
+Usare lo stesso riferimento monotono sulla VM e verificarne la coerenza nei processi coinvolti prima della campagna. Salvare nei log gli istanti dell'evento, della decisione, della verifica SDN e degli ACK. Correlare con `run_id`, `target_id`, `policy_version` e `connection_id`; registrare anche sequenze, profili richiesto e osservato, commit, versioni, condizioni ed esiti. Calcolare le latenze sulle prove valide e riportare anche esiti e timeout con il totale dei tentativi per ciascuna condizione. Conservare i log pilota del 23–24 novembre come serie separate.
 
-Produrre mediana e intervallo interquartile; riportare p95 con cautela dato il campione limitato. Almeno quattro figure: costo di apertura canale per profilo/rete; byte scambiati; tempo di reazione/interruzione nei casi di transizione; confronto di conformità ed esiti delle tre policy. CPU/RAM e firme possono stare in tabelle o figure aggiuntive. Etichettare unità, numero di prove e parametri.
+Produrre tre figure principali con mediane, intervalli interquartili e numerosità dove applicabili. Mostrare apertura del canale per profilo e rete, tempi di reazione e intervallo fra ACK, e conformità ed esiti delle tre strategie. Aggiungere byte scambiati come quarta figura quando il livello di conteggio e il filtro sono validati. CPU/RAM e firme possono stare in tabelle aggiuntive. Riportare unità, condizioni e numero di tentativi.
 
 ## 8. Verifiche essenziali
 
@@ -340,7 +329,7 @@ Produrre mediana e intervallo interquartile; riportare p95 con cautela dato il c
 5. Evento alto: decisione, enforcement e riconnessione producono un esito verificato.
 6. Peer senza supporto ibrido: blocco esplicito, non fallback classico.
 7. Handshake fallito o helper indisponibile: stato coerente, timeout limitato e assenza di successi falsi.
-8. Evento duplicato o target inesistente: niente riconnessioni a catena né comandi arbitrari.
+8. Evento duplicato, policy obsoleta o target inesistente: verificare il rifiuto senza una seconda riconnessione. Provare anche risposta di controllo persa e recupero con `get_status`.
 9. Variazione di batteria/rete in un contesto che permette il classico: decisione coerente con la matrice, senza oscillazioni continue.
 10. Un semplice evento basso non rimuove un allarme alto; reset esplicito e documentato.
 11. Avvio, stop e reset eliminano soltanto processi e stato del test identificati; non disturbano le sessioni del collega.
@@ -352,17 +341,14 @@ Test automatici piccoli e mirati per priorità delle policy, capacità, eventi d
 
 | Segnale | Decisione |
 |---|---|
-| Ryu non si installa/avvia entro una sessione di lavoro | Provare una combinazione documentata e fissata; valutare OS-Ken, con allineamento al docente se necessario. Evitare tentativi senza limite |
-| Handshake ibrido assente al 22 novembre | Concentrare la riserva sullo stack OpenSSL isolato; sospendere firme TLS, provider non necessari e qualsiasi interfaccia grafica |
-| TLS funziona fuori da Mininet ma non nella topologia al 29 novembre | Verificare percorsi binari, certificati, MTU, regole e connettività; mantenere topologia minima, senza aggiungere apparati |
-| Transizione automatica incompleta al 6 dicembre | Ridurre la policy a due profili e un solo evento; mantenere riconnessione semplice con interruzione misurata |
-| Demo instabile al 13 dicembre | Nessuna estensione; usare riserva su timeout, reset e casi di errore prima degli esperimenti |
-| Falcon non disponibile nella build fissata | Documentare il motivo e limitare la ricerca della soluzione a una sessione; mantenere ML-KEM e ML-DSA, presentando Falcon come confronto da letteratura chiaramente separato se necessario |
-| Campagna non completa al 20 dicembre | Eliminare scenari aggiuntivi; preservare le tre policy e almeno una condizione nominale e una degradata. Se si riducono le ripetizioni, dichiarare numerosità e limiti senza compensare con dati inventati |
+| Entro la prima sessione manca una modalità per mantenere TLS aperto e leggere il gruppo | Passare a un client/server minimo collegato a OpenSSL 3.5.9 e collaudare su loopback prima di Mininet |
+| Helper incompleto al 6 dicembre | Mostrare al docente la parte reale riuscita e i passaggi ancora aperti. Usare la riserva per il cambio IoT con ACK verificato |
+| Demo instabile al 13 dicembre | Correggere prima cambio, timeout e ripristino. Dare la precedenza alla prova automatica IoT e al controllo sul drone. Avviare la campagna dopo una prova integrata ripetibile |
+| Finestra sulla VM troppo breve per 360 prove | Completare almeno il primo blocco da 120 quando possibile, poi aggiungere blocchi bilanciati. Dichiarare numerosità effettiva, errori e limiti |
 | Primo risultato non mostra un vantaggio prestazionale di QSNO | Verificare la metodologia e presentare il trade-off osservato; non modificare i dati o scegliere solo scenari favorevoli |
 | Problema hardware/VM a gennaio | Ripartire da snapshot noto e materiali offline; usare registrazione e risultati già esportati per la presentazione |
 
-Non usare la riserva per allargare il progetto. Se il docente richiede anche IPsec o un IDS reale come requisito obbligatorio, ricalcolare il piano nella prima settimana, sostituendo altre attività oppure aumentando le ore disponibili: non trattare una seconda integrazione completa come gratuita.
+Se il docente richiede IPsec o un IDS reale, concordare subito quali attività sostituire e ricalcolare tempi e responsabilità.
 
 ## 10. Struttura proposta del repository
 
@@ -371,8 +357,9 @@ README.md
 configs/           # host, link, profili TLS, policy e scenari
 topology/          # topologia Mininet
 controller/        # applicazione Ryu/OS-Ken e enforcement
-qsno/              # logica, stati e contratti dei messaggi
-agents/            # helper endpoint e verifica TLS
+orchestrator/      # policy, eventi e chiamante dell'helper
+contracts/         # esempi dei messaggi di controllo
+crypto/            # sonda, benchmark, helper e traffico TLS
 scripts/           # setup, avvio, reset, esperimenti, analisi
 tests/             # policy e verifiche integrate essenziali
 results/           # dati grezzi leggeri e grafici esportati
@@ -418,13 +405,13 @@ Preparare una registrazione breve, snapshot della VM e risultati esportati; il g
 
 | Data proposta | Evidenze da presentare | Passo successivo |
 |---|---|---|
-| 23 novembre 2026 | Architettura, codice dei componenti, risultati delle primitive, 12 controlli TLS/Mininet/SDN riusciti; perimetro da confermare | Motore di policy e prima applicazione automatica |
-| 7 dicembre 2026 | Codice del QSNO; scenario evento → decisione → blocco → nuova connessione verificata; gestione di un fallimento | Robustezza e protocollo degli esperimenti |
-| 21 dicembre 2026 | Demo stabile; confronto fra classico fisso, ibrido fisso e adattivo; dati e primi grafici | Analisi, discussione e relazione completa |
-| 4 gennaio 2027 | Risultati consolidati, relazione, riproducibilità e demo registrata | Prove orali e correzioni finali |
+| 23 novembre 2026 | Bozza con 12 controlli TLS/Mininet/SDN e microbenchmark. Invio e riscontro del docente da verificare | Portare evidenze e domande sul perimetro al primo contatto utile |
+| 7 dicembre 2026 | Policy, blocco reale, risultati pilota di Roberto e prima prova dell'helper effettivamente riuscita | Chiudere la demo automatica su Mininet |
+| 21 dicembre 2026 | Demo integrata, caso negativo, numero effettivo di prove e primi grafici | Analisi e relazione completa |
+| 4 gennaio 2027 | Relazione, risultati consolidati, revisione candidata e demo registrata | Prove orali e correzioni finali |
 | 10 gennaio 2027 | Versione finale del progetto, materiali e backup | Preparazione alla data effettiva dell'esame |
 
-Il primo invio è previsto all'inizio della settimana del 23 novembre, come indicato dagli studenti; le date successive sono proposte a intervalli di 14 giorni. Non sono promemoria automatici né invii già effettuati. Per ciascun report dedicare 30–45 minuti complessivi del tempo già assegnato a documentazione e coordinamento: uno studente prepara, l'altro rilegge.
+Per ciascun report dedicare 30–45 minuti già compresi nel budget. Uno studente prepara la bozza e l'altro verifica commit, prove e risultati.
 
 Formato consigliato: massimo una pagina con obiettivo del periodo, attività concluse e responsabilità, collegamenti ai commit, una prova con il suo risultato, problemi aperti e obiettivo delle due settimane successive. Nel primo report chiedere un riscontro sul perimetro TLS, sul trigger IDS simulato e sul ruolo separato dei benchmark delle firme. IPsec, IDS reale e autenticazione TLS PQ non vanno presentati come funzionalità già realizzate.
 
@@ -444,7 +431,7 @@ Formato consigliato: massimo una pagina con obiettivo del periodo, attività con
 
 ## 13. Fonti tecniche di riferimento
 
-Consultate per definire il piano; versioni concrete da registrare nella milestone M1.
+Registrare nel report le versioni effettive dello stack e il commit dei componenti.
 
 - [TLS 1.3 — RFC 8446](https://www.rfc-editor.org/rfc/rfc8446.html): negoziazione, assenza di rinegoziazione e KeyUpdate.
 - [OpenSSL s_client](https://docs.openssl.org/3.5/man1/openssl-s_client/) e [s_server](https://docs.openssl.org/3.5/man1/openssl-s_server/): strumenti per verificare e pilotare i profili.

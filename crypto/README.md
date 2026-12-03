@@ -75,9 +75,104 @@ L'archivio originale della VM è stato ricevuto sul Mac il 19 novembre e control
 
 In questa VM Falcon impiega circa 3,88 volte il tempo di ML-DSA per firmare, a fronte di firme più piccole. Queste mediane non determinano da sole la scelta del profilo TLS, la durata dell'handshake o il consumo energetico. La vicinanza di Q1 e Q3 descrive la stabilità delle medie fra esecuzioni; non dimostra che le singole operazioni abbiano sempre la stessa latenza.
 
+## Prima prova con una connessione che resta aperta
+
+`tls_stream_demo.c` contiene un piccolo client e server per `127.0.0.1`. Il client stabilisce TLS, verifica la CA, il nome del server e il gruppo negoziato, poi scambia tre messaggi numerati e tre conferme sullo stesso canale. `SSL_connect` avviene una volta prima del ciclo. `SSL_write` e `SSL_read` usano lo stesso oggetto TLS fino alla fine della prova. [API OpenSSL per leggere il gruppo](https://docs.openssl.org/3.5/man3/SSL_get0_group_name/).
+
+Dal repository, per compilare sul Mac con OpenSSL da Homebrew:
+
+```bash
+openssl_dir="$(brew --prefix openssl@3)"
+cc -std=c11 -Wall -Wextra -pthread -I"$openssl_dir/include" crypto/tls_stream_demo.c \
+  -L"$openssl_dir/lib" "-Wl,-rpath,$openssl_dir/lib" -lssl -lcrypto \
+  -o /tmp/qsno-tls-stream-demo
+```
+
+Sulla VM sostituire la prima riga con `openssl_dir="$HOME/qsno-crypto/openssl-3.5.9"`. Per eseguire la prova occorrono CA, certificato e chiave del server di laboratorio. Sulla VM sono in `~/qsno-crypto/tls-lab`. Dalla cartella che li contiene, avviare il server in un terminale e attendere `READY 127.0.0.1:5444`.
+
+```bash
+/tmp/qsno-tls-stream-demo server X25519MLKEM768 5444 server.crt server.key
+```
+
+Nel secondo terminale, dalla stessa cartella:
+
+```bash
+/tmp/qsno-tls-stream-demo client X25519MLKEM768 5444 ca.crt qsno-server
+```
+
+Il client stampa una riga `HANDSHAKE`, conferma la verifica del certificato, stampa tre righe `MSG → ACK` e termina con codice 0. Il server termina dopo lo scambio. Per la prova classica, riavviare il server e ripetere con `X25519` su entrambi. Per la prova negativa, riavviare il server e passare `nome-errato` come nome al client. Si attende un errore TLS prima delle righe `MSG → ACK`.
+
+Verifica sul Mac il 28 novembre 2026 con OpenSSL 3.6.3 e certificati temporanei: tre ACK su un solo canale per ciascun profilo. Il client ha rifiutato CA errata, nome errato e gruppi incompatibili prima di inviare i messaggi.
+
+## Prima fase del cambio di profilo
+
+`qsno_helper.py` accetta `get_status`, `set_profile` e `stop` sul socket Unix. Il cambio sostituisce la connessione precedente. `tls_channel.py` gestisce un processo OpenSSL associato al nuovo canale e lo mantiene aperto dopo la prima risposta. Se una nuova policy richiede il profilo già attivo, l'helper chiede una nuova conferma sulla stessa connessione.
+
+Per dichiarare `CLASSIC_ACTIVE` o `HYBRID_ACTIVE` verifica il certificato e il nome del server, il gruppo negoziato e la risposta al messaggio numerato. La risposta applicativa riporta prova, dispositivo, connessione e sequenza. Quest'ultima continua a crescere a ogni cambio di canale. Se il tentativo fallisce, l'helper chiude il proprio canale e restituisce `BLOCKED`, senza ripiego automatico sul classico. `stop` chiude il canale e mantiene disponibile il socket di controllo. Una richiesta identica ritrasmessa recupera l'esito già registrato.
+
+### Ripetere la prova sul Mac
+
+Compilare come sopra e usare una CA e un certificato di laboratorio. Nei primi due terminali, dalla cartella con `server.crt` e `server.key`, avviare i due servizi. L'indirizzo esplicito limita la prova al Mac.
+
+```bash
+/tmp/qsno-tls-stream-demo serve X25519 127.0.0.1 55447 server.crt server.key
+/tmp/qsno-tls-stream-demo serve X25519MLKEM768 127.0.0.1 55448 server.crt server.key
+```
+
+In un terzo terminale, dalla radice del repository, avviare l'helper. Qui il certificato autofirmato dell'esercizio è l'ancora di fiducia e riporta il nome `qsno-prova`.
+
+```bash
+socket_dir="$(mktemp -d /tmp/qsno-control.XXXXXX)"
+python3 crypto/qsno_helper.py "$socket_dir/iot.sock" \
+  --run-id demo-001 --target-id iot --tls-worker /tmp/qsno-tls-stream-demo \
+  --ca "$HOME/qsno_tls_prova/server.crt" --server-name qsno-prova \
+  --classic-port 55447 --hybrid-port 55448 --events "$socket_dir/iot-events.jsonl"
+```
+
+Da un altro terminale inviare `set_profile` con `required_profile=CLASSIC` e versione 1, poi `HYBRID` e versione 2. Gli [esempi del contratto](../contracts/qsno-helper-v1.examples.json) mostrano il formato. Usare identificativi nuovi per i comandi e lo stesso `run_id` dell'helper. In caso di successo `last_acked_seq` aumenta e il passaggio a un gruppo diverso cambia `connection_id`.
+
+### Integrazione con la VM
+
+Usare OpenSSL 3.5.9, i certificati già preparati nella VM, i listener su `10.0.0.1:4433` e `:4434` nel namespace del server e un helper in ciascun namespace client. Per ciascuna prova, il chiamante di Roberto usa `/run/qsno/<run_id>/<target_id>.sock`. Preparare la directory della prova con permessi `0700` e usare lo stesso `run_id` per l'helper e il lettore degli eventi.
+
+Verifica del 3 dicembre sul Mac con OpenSSL 3.6.3: avvio classico, cambio reale a ibrido interpretato dal chiamante di Roberto sul socket locale, conferma sullo stesso canale, due client simultanei, stop selettivo, richiesta duplicata, versione obsoleta, recupero dopo perdita della risposta, errore di certificato, capacità mancante e scadenza dell'handshake.
+
+### Traffico periodico e misura della pausa
+
+Dopo il primo ACK valido, l'helper continua a inviare messaggi numerati sullo stesso canale. L'intervallo predefinito è 500 ms e si può cambiare con `--interval-ms`. Con `--interval-ms 0` rimane la prova manuale. L'helper ha al massimo un messaggio in attesa di risposta. Se una nuova policy richiede un altro profilo o ferma il traffico, il canale vecchio viene interrotto anche se sta aspettando un ACK. Un messaggio senza conferma lascia un salto nella sequenza degli ACK.
+
+`--events` crea un file JSONL per ogni helper. Usare un nome nuovo per ogni prova. I campi includono `run_id`, `target_id`, `policy_id`, `policy_version`, `connection_id` e `monotonic_ns` quando applicabili. Le righe da seguire sono:
+
+- `message_attempt` e `ack_failure` per gli invii iniziati e le risposte mancanti o rifiutate.
+- `ack` per una risposta applicativa verificata. `source=policy` identifica la conferma di un comando, `source=periodic` una risposta di routine.
+- `profile_switch` per il passaggio fra due profili con ACK. `ack_gap_ms` viene dalla differenza fra `monotonic_ns` del primo ACK sul nuovo canale e `previous_ack_ns` dell'ultimo ACK precedente. Una richiesta per lo stesso profilo genera una nuova conferma senza una riga di cambio.
+
+L'intervallo fra ACK include la cadenza del traffico, il cambio di canale e l'attesa della risposta. Confrontarlo con gli intervalli fra ACK quando il profilo resta stabile. Per la misura distinta «allarme → primo ACK ibrido», il registro dell'orchestratore deve esporre `event_received_ns`, l'istante monotono di ricezione già calcolato in `risk_events.py`. Associare quel record all'ACK `source=policy` usando `run_id`, `target_id` e `policy_version`, con i processi sulla stessa VM. I messaggi di controllo v1 hanno la stessa struttura.
+
+La prova sul Mac ha verificato la sequenza crescente durante il cambio dell'IoT, l'uso continuato dello stesso canale da parte del drone, il calcolo dell'intervallo dai due ACK e l'interruzione di un ACK classico rimasto in attesa. La sequenza con Ryu e Mininet va ancora verificata sulla VM.
+
+### Prova unica con allarme e switch
+
+`check_qsno_transition.py` automatizza il percorso completo. Entrambi i client partono sul classico. Dopo almeno tre ACK dell'IoT e del drone, il lettore di Roberto riceve un allarme alto per l'IoT. Il programma controlla che il primo ACK ibrido appartenga alla policy dell'allarme e che il drone continui sulla propria connessione classica. In modalità Mininet, un nuovo tentativo TCP dell'IoT sulla porta 4433 deve andare in timeout e il contatore dei pacchetti scartati dalla regola dell'IoT deve aumentare.
+
+Il runner usa la revisione della logica `a6d742320cd04f985701d7ab0e58d167b3fe4c41` e quella di rete `e8a2dd3fc7c5baa3e1c084a068064e592761f706`. Sulla VM tenere Ryu già avviato con il controller di progetto e lasciare libera la rete Mininet. Dalla copia della cartella `crypto` sulla VM:
+
+```bash
+lab="$HOME/qsno-crypto"
+sudo python3 -B check_qsno_transition.py --mode mininet \
+  --logic-repo "$HOME/qsno-logica" --network-repo "$lab/network-check" \
+  --openssl-dir "$lab/openssl-3.5.9" --ca "$lab/tls-lab/ca.crt" \
+  --cert "$lab/tls-lab/server.crt" --key "$lab/tls-lab/server.key" \
+  --output "$lab/results/qsno-transition-$(date -u +%Y%m%dT%H%M%SZ)"
+```
+
+Indicare i percorsi effettivi delle due copie Git se diversi. La prova avvia i propri processi e la propria rete, poi rimuove la regola e le risorse che ha creato. `report.json` contiene le decisioni, gli ACK prima e dopo, le evidenze sullo switch, le revisioni e gli hash dei sorgenti impiegati. Il campo `injection_to_ack_ms` parte dall'istante di consegna dell'evento al lettore. Per le misure finali resta da salvare il timestamp della ricezione nel log dell'orchestratore.
+
+Con `--mode loopback` si usano TLS e chiamante di Roberto reali sul Mac e una risposta SDN simulata. In questa modalità il report riporta `sdn=simulated` e il controllo della porta classica su Mininet è assente. È la modalità già collaudata.
+
 ## Servizi TLS e interfaccia per QSNO
 
-Il [contratto QSNO ↔ helper v1](../docs/CONTRATTO_QSNO_HELPER_V1.md) propone messaggi per lettura dello stato, cambio di profilo e stop; gli [esempi JSON](../contracts/qsno-helper-v1.examples.json) permettono di sviluppare il chiamante. Il servizio persistente descritto dal contratto deve ancora essere implementato. Il comando `probe` qui sotto verifica una connessione e la chiude: il suo successo non indica traffico continuativo migrato.
+Il [contratto QSNO ↔ helper v1](../docs/CONTRATTO_QSNO_HELPER_V1.md) definisce lettura dello stato, cambio di profilo e stop. Il servizio di controllo e il cambio manuale di profilo sono verificati sul Mac come descritto sopra. Il comando indipendente `probe` qui sotto misura una singola richiesta HTTP che termina con la chiusura del canale.
 
 La revisione della proposta del 20 novembre precisa scadenza del comando, ritrasmissioni e appartenenza degli ACK, e aggiunge gli esempi `hybrid_ack_timeout` e `lost_response_retry`. I nuovi campi opzionali `error.phase`/`error.attempt` distinguono le prove del tentativo fallito dallo stato del collegamento attuale; i validatori che rifiutano campi sconosciuti devono essere aggiornati. Tutti i valori dei nuovi esempi sono simulati.
 
