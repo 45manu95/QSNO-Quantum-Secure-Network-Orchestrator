@@ -9,12 +9,20 @@ import webbrowser
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from socketserver import TCPServer
 
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "demo" / "dist"
 FIELDS = {"target", "event", "battery_pct", "network", "minimum_profile",
           "client_hybrid", "hybrid_service", "alarm_active"}
+
+
+class DemoServer(ThreadingHTTPServer):
+    def server_bind(self):
+        TCPServer.server_bind(self)
+        # The offline demo binds a literal address and needs no reverse DNS lookup.
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 def evaluate(payload, policy_type):
@@ -97,7 +105,7 @@ def main():
     sys.path.insert(0, str(logic))
     policy_type = importlib.import_module("orchestrator.policy").AdaptivePolicy
     handler = partial(DemoHandler, directory=str(DIST), policy_type=policy_type)
-    with ThreadingHTTPServer(("127.0.0.1", args.port), handler) as server:
+    with DemoServer(("127.0.0.1", args.port), handler) as server:
         url = "http://127.0.0.1:{}/".format(server.server_port)
         print("Demo QSNO disponibile su " + url, flush=True)
         if args.open_browser:

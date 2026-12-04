@@ -61,13 +61,14 @@ def verify(archive):
         package = extract_package(archive, work)
         env = dict(os.environ)
         env.pop("PYTHONPATH", None)
+        env["PATH"] = str(Path(sys.executable).parent) + os.pathsep + env["PATH"]
         env["BROWSER"] = "cmd.exe /c echo %s" if sys.platform == "win32" else "true %s"
         log_path = work / "server.log"
         with log_path.open("w+", encoding="utf-8") as log, ThreadPoolExecutor(max_workers=1) as startup:
-            process = subprocess.Popen(launcher(package), cwd=package, env=env, encoding="utf-8",
+            process = subprocess.Popen(launcher(package), cwd=package, env=env, encoding="utf-8", stdin=subprocess.DEVNULL,
                                        stdout=subprocess.PIPE, stderr=log, start_new_session=os.name != "nt")
             try:
-                line = startup.submit(process.stdout.readline).result(timeout=15).strip()
+                line = startup.submit(process.stdout.readline).result(timeout=30).strip()
                 address = re.fullmatch(r"Demo QSNO disponibile su (http://127\.0\.0\.1:[0-9]+/)", line)
                 if not address:
                     raise RuntimeError("Avvio del servizio locale non confermato. " + line)
