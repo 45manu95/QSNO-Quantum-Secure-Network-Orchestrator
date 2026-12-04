@@ -7,6 +7,6 @@
 
 Nel browser trovi tre scenari registrati sulla VM Mininet e una **Prova libera**. La prova libera usa la policy QSNO per spiegare in italiano quale profilo viene richiesto quando cambi batteria, rete, dispositivo o allarme. La sezione **Dettagli della prova** dei replay permette di scaricare i rapporti registrati. **Schema** mantiene la riproduzione e i controlli quando la vista 3D è indisponibile.
 
-La demo usa un servizio sul tuo computer. Grafica, rapporti e policy sono inclusi nella cartella estratta. `manifest.json` riporta la revisione del progetto e le impronte dei file.
+La demo usa un servizio sul tuo computer. Grafica, rapporti e policy sono inclusi nella cartella estratta. `manifest.json` riporta la revisione del progetto e le impronte dei file. La cartella `licenses` contiene le licenze dei componenti utilizzati nel browser.
 
 Puoi avviare la stessa demo da terminale, dalla cartella estratta, con `python3 -B demo/serve.py --port 0 --open-browser` su macOS oppure `py -3 -B demo\serve.py --port 0 --open-browser` su Windows.

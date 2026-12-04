@@ -17,6 +17,8 @@ POLICY_FILES = (
     "contracts/qsno-helper-v1.examples.json",
 )
 PORTABLE_FILES = ("README.md", "Avvia-su-Mac.command", "Avvia-su-Windows.cmd")
+BUNDLED_NOTICES = {"licenses/three.txt": "node_modules/three/LICENSE",
+                   "licenses/vite.txt": "node_modules/vite/LICENSE.md"}
 
 
 def build_archive(output):
@@ -29,6 +31,7 @@ def build_archive(output):
     sources = {"LICENSE": ROOT / "LICENSE", "demo/serve.py": DEMO / "serve.py"}
     sources.update({name: ROOT / name for name in POLICY_FILES})
     sources.update({name: DEMO / "portable" / name for name in PORTABLE_FILES})
+    sources.update({name: DEMO / source for name, source in BUNDLED_NOTICES.items()})
     sources.update({path.relative_to(ROOT).as_posix(): path for path in dist.rglob("*") if path.is_file()})
     files = {name: path.read_bytes() for name, path in sources.items()}
     windows = "Avvia-su-Windows.cmd"
