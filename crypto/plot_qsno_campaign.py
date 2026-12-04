@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Render the experiment figures from a verified QSNO campaign archive."""
+"""Render the experiment figures from one or more verified QSNO campaign archives."""
 
 import argparse
-import tarfile
 from pathlib import Path
 
 import matplotlib
@@ -12,7 +11,7 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.ticker import MaxNLocator
 
-from analyze_qsno_campaign import condition_rows, read_trials
+from analyze_qsno_campaign import condition_rows, read_campaigns
 
 
 TARGETS = {"iot": "Sensore IoT", "drone": "Drone"}
@@ -118,14 +117,13 @@ def plot_outcomes(conditions, output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("archive", type=Path)
+    parser.add_argument("archive", type=Path, nargs="+")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     plt.rcParams.update({"font.size": 10.5, "text.color": INK, "axes.labelcolor": INK, "axes.titlecolor": INK,
                         "axes.spines.right": False, "axes.spines.top": False, "axes.edgecolor": "#adbecf",
                         "xtick.color": INK, "ytick.color": INK, "ytick.major.size": 0})
-    with tarfile.open(args.archive, "r:gz") as archive:
-        _, _, trials = read_trials(archive)
+    _, trials = read_campaigns(args.archive)
     conditions = {tuple(row[field] for field in CONDITION): row for row in condition_rows(trials)}
     args.output.mkdir(parents=True)
     plot_openings(trials, conditions, args.output)

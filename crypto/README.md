@@ -224,25 +224,22 @@ Il report riporta apertura del canale, ACK prima e dopo l'allarme, profilo osser
 
 Il pilota del 4 dicembre ha completato 12 prove su Mininet con Ryu e OpenSSL 3.5.9. Nelle quattro prove adattive, il primo ACK ibrido è arrivato tra 73,738 e 129,974 ms su rete nominale, e tra 430,629 e 514,410 ms su rete degradata. Ogni combinazione ha una sola osservazione. Il classico fisso ha proseguito sul classico in quattro condizioni su quattro. L'ibrido fisso ha mantenuto la stessa connessione ibrida in quattro condizioni su quattro. [Misure del pilota](results/pilot-vm-2026-12-04/summary.csv) · [Ordine e seed](results/pilot-vm-2026-12-04/summary.json) · [Rapporti e log originali](results/pilot-vm-2026-12-04/raw.tar.gz).
 
-Il primo blocco bilanciato del 4 dicembre ha completato **120 prove su 120** con l'esito previsto, dieci per combinazione, sulla stessa revisione del pilota e con seed `2026120401`. Il profilo osservato nell'ultimo ACK della finestra era ibrido in 40/40 prove adattive e 40/40 prove ibride fisse. In 40/40 prove classiche fisse il profilo era ancora classico. In cinque prove adattive è arrivato un ACK classico tra la ricezione dell'allarme e la conferma della regola SDN. Dopo quella conferma, i log delle prove adattive mostrano solo ACK ibridi.
+Il primo blocco bilanciato del 4 dicembre ha completato **120 prove su 120** con l'esito previsto, dieci per combinazione, sulla stessa revisione del pilota e con seed `2026120401`. Il suo archivio e i riepiloghi originali sono conservati. [Dati e verifica del primo blocco](results/block-120-vm-2026-12-04/analysis.json).
 
-| Dispositivo | Rete | Prove adattive | Reazione mediana (ms) | Dal primo al terzo quartile (ms) | Intervallo mediano fra ultimo ACK classico e primo ibrido (ms) |
-|---|---|---:|---:|---:|---:|
-| IoT | Nominale | 10 | 247,2 | 101,2–413,3 | 463,8 |
-| IoT | Degradata | 10 | 507,8 | 480,5–673,3 | 813,1 |
-| Drone | Nominale | 10 | 183,2 | 135,3–195,6 | 434,6 |
-| Drone | Degradata | 10 | 419,1 | 409,8–583,6 | 670,5 |
+La campagna completa raccoglie 360 prove, in tre blocchi bilanciati con la stessa configurazione e gli stessi sorgenti. I tre seed sono `2026120401`, `2026120402` e `2026120403`. Per ripetere l'esperimento conservando il software originale, usare i sette file dell'archivio dei sorgenti e le revisioni di rete e logica riportate nel riepilogo. Eseguire ogni blocco con `--matrix --repeats 10`, il rispettivo `--seed` e una cartella di output distinta. [Riepilogo e revisioni](results/campaign-360-vm-2026-12-04/analysis.json) · [Sorgenti della campagna](results/campaign-360-vm-2026-12-04/sources.tar.gz) · [Misure per prova](results/campaign-360-vm-2026-12-04/trials.csv).
 
-Il tempo di reazione va dalla ricezione dell'allarme al primo ACK sulla nuova connessione ibrida. L'intervallo tra gli ACK include anche il tempo trascorso dall'ultimo messaggio classico confermato. I risultati si riferiscono a client emulati, un allarme simulato e il carico applicativo di questa campagna. [Riepilogo per condizione](results/block-120-vm-2026-12-04/by_condition.csv) · [Dati per prova](results/block-120-vm-2026-12-04/trials.csv) · [Rapporti e log originali](results/block-120-vm-2026-12-04/raw.tar.gz) · [Revisioni e verifica di ripristino](results/block-120-vm-2026-12-04/analysis.json).
+`analyze_qsno_campaign.py` legge i rapporti e gli eventi originali, ricontrolla gli esiti e ricalcola i tempi. Con più archivi verifica che i seed e le prove siano distinti e che configurazione e sorgenti coincidano. Produce `trials.csv` con una riga per tentativo e `by_condition.csv` con tentativi, esiti, conformità, numerosità, mediane e quartili per condizione. Le prove fallite restano nel conteggio. Le mediane usano i tempi dei casi riusciti e applicabili. Per una sola misura i quartili restano vuoti.
 
-`analyze_qsno_campaign.py` ricontrolla i conteggi, i profili, il legame tra allarme e ACK e i tempi direttamente dall'archivio. Usare `python3 crypto/analyze_qsno_campaign.py <archivio> --output <cartella-nuova>` dalla radice di QSNO. Produce `trials.csv` con una riga per tentativo e `by_condition.csv` con tentativi, esiti, conformità, numerosità, mediane e quartili per condizione. Le prove fallite restano nel conteggio. Le mediane usano i tempi dei casi riusciti e applicabili. Per una sola misura i quartili restano vuoti.
-
-`plot_qsno_campaign.py` usa Matplotlib per generare tre figure PNG a partire dallo stesso archivio. Per rigenerarle dalla radice di QSNO, usare un ambiente Python con `matplotlib` installato. Le figure del primo blocco sono state verificate con Matplotlib 3.11.2.
+`plot_qsno_campaign.py` usa Matplotlib per generare tre figure PNG dai medesimi archivi. Dalla radice di QSNO, usare una shell Bash e percorsi di output nuovi. Per i grafici serve `matplotlib`.
 
 ```bash
-python3 crypto/plot_qsno_campaign.py \
-  crypto/results/block-120-vm-2026-12-04/raw.tar.gz \
-  --output /tmp/qsno-figure
+archives=(
+  crypto/results/block-120-vm-2026-12-04/raw.tar.gz
+  crypto/results/campaign-360-vm-2026-12-04/block-02.tar.gz
+  crypto/results/campaign-360-vm-2026-12-04/block-03.tar.gz
+)
+python3 crypto/analyze_qsno_campaign.py "${archives[@]}" --output /tmp/qsno-analisi
+python3 crypto/plot_qsno_campaign.py "${archives[@]}" --output /tmp/qsno-figure
 ```
 
 Le figure salvate e la loro interpretazione sono nella [sezione sperimentale della relazione](../docs/RISULTATI_CAMPAGNA_MININET.md).

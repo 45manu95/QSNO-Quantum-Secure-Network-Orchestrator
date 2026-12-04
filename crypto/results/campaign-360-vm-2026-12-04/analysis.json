@@ -1,0 +1,56 @@
+{
+  "attempts": 360,
+  "passed": 360,
+  "mode": "mininet",
+  "software": {
+    "source_sha256": {
+      "check_qsno_transition.py": "d0e5d0f38b4bd058e8d0ad5268bb2df00be723171c843322100d28e40b221228",
+      "check_mininet_tls.py": "6b78e917bf729203ef4a51b0f57e3e9e40960cc059d5387027955f054a43a9c6",
+      "qsno_helper.py": "3c614e6aad73d2114be547ca56e43d88bb1cfe3f314fe8fb8b9962afc3682988",
+      "tls_channel.py": "7fbf935324da35d547696d6ecc8a91eabbd49b881419110267baa89f00a3403d",
+      "tls_stream_demo.c": "8fd37e03ef113c521740f1f917f6aeca494e3c67e2cb79025cff55917b8fb79c",
+      "qsno_tls.py": "94b83b9128718bac7f6b2b5c5129c5356a29384036ffc0e85d3aa6cae213f280",
+      "qsno_campaign.py": "e76824b0da3953a9ea3c29978f207ee03c7089fe76cf332c76b1d27df228fb2f"
+    },
+    "logic_commit": "5dbb7adeeac24df06e5075ff841814b5fec8b67f",
+    "network_commit": "e8a2dd3fc7c5baa3e1c084a068064e592761f706",
+    "openssl": "OpenSSL 3.5.9 29 Sep 2026 (Library: OpenSSL 3.5.9 29 Sep 2026)"
+  },
+  "configuration": {
+    "mode": "mininet",
+    "interval_ms": 500,
+    "message_bytes": 1024,
+    "duration_s": 20,
+    "alarm_at_s": 10
+  },
+  "blocks": [
+    {
+      "archive": "block-120-vm-2026-12-04/raw.tar.gz",
+      "seed": 2026120401,
+      "attempts": 120,
+      "passed": 120,
+      "sha256": "c947644b64663fa3d0274a437acac128dada13395e5b6e3ed6f2bf7c56542ee3"
+    },
+    {
+      "archive": "campaign-360-vm-2026-12-04/block-02.tar.gz",
+      "seed": 2026120402,
+      "attempts": 120,
+      "passed": 120,
+      "sha256": "0a919d08f8dfd6bf37c7de4a3da4fb0464ff9da699259c7fac50268d9f75db49"
+    },
+    {
+      "archive": "campaign-360-vm-2026-12-04/block-03.tar.gz",
+      "seed": 2026120403,
+      "attempts": 120,
+      "passed": 120,
+      "sha256": "1c239058adb9550afc61c7728192a52a0062354de314d2bfcb4502c9522acead"
+    }
+  ],
+  "cleanup_verified": true,
+  "source_archive_sha256": "a7762916b8684daeee965efaf473d9663efdfbc819d96e5b196ed8c42910faa8",
+  "failures": [],
+  "recovery_record": {
+    "archive": "block-03.tar.gz",
+    "member": "resume-audit.json"
+  }
+}

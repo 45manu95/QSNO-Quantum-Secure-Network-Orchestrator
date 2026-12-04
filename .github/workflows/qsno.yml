@@ -34,6 +34,16 @@ jobs:
           cache-dependency-path: demo/package-lock.json
       - name: Test di policy e SDN
         run: python -B -m unittest discover -s tests -v
+      - name: Ricalcola i risultati delle 360 prove Mininet
+        if: runner.os == 'Linux'
+        run: |
+          python -B crypto/analyze_qsno_campaign.py \
+            crypto/results/block-120-vm-2026-12-04/raw.tar.gz \
+            crypto/results/campaign-360-vm-2026-12-04/block-02.tar.gz \
+            crypto/results/campaign-360-vm-2026-12-04/block-03.tar.gz \
+            --output "$RUNNER_TEMP/qsno-campaign"
+          cmp "$RUNNER_TEMP/qsno-campaign/trials.csv" crypto/results/campaign-360-vm-2026-12-04/trials.csv
+          cmp "$RUNNER_TEMP/qsno-campaign/by_condition.csv" crypto/results/campaign-360-vm-2026-12-04/by_condition.csv
       - name: Dipendenze della demo
         run: npm --prefix demo ci
       - name: Chromium con dipendenze su Linux

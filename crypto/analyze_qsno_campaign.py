@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Recalculate the trial and condition tables from a QSNO campaign archive."""
+"""Recalculate the trial and condition tables from one or more QSNO campaign archives."""
 
 import argparse
 import csv
+import hashlib
 import itertools
 import json
 import math
@@ -13,13 +14,14 @@ import tarfile
 from pathlib import Path
 
 if __package__:
-    from .qsno_campaign import NETWORKS, STRATEGIES, TARGETS
+    from .qsno_campaign import GROUPS, NETWORKS, STRATEGIES, TARGETS
 else:
-    from qsno_campaign import NETWORKS, STRATEGIES, TARGETS
+    from qsno_campaign import GROUPS, NETWORKS, STRATEGIES, TARGETS
 
 
 IDENTITY = ("run_id", "target_id", "policy_id", "policy_version")
 CONDITIONS = tuple(itertools.product(STRATEGIES, TARGETS, NETWORKS))
+CONFIGURATION_FIELDS = ("mode", "interval_ms", "message_bytes", "duration_s", "alarm_at_s")
 
 
 def require(condition, detail):
@@ -57,6 +59,13 @@ def analyze_trial(report, events):
     require(bool(before and after) and len(acks) == experiment["acks_in_window"]
             and len(before) == experiment["pre_alarm_acks"] and len(after) == experiment["post_alarm_acks"],
             "Conteggi ACK incoerenti.")
+    strategy = report["strategy"]
+    initial_profile = "HYBRID" if strategy == "fixed-hybrid" else "CLASSIC"
+    expected_profile = "CLASSIC" if strategy == "fixed-classic" else "HYBRID"
+    require(all(row["profile"] == initial_profile for row in before)
+            and after[-1]["profile"] == expected_profile
+            and all(row["observed_group"] == GROUPS[row["profile"]] for row in acks),
+            "Profili o gruppi TLS incompatibili con la strategia.")
     sequences = [ack["sequence"] for ack in acks]
     require(sequences == sorted(set(sequences)), "Sequenze ACK non crescenti.")
     classic_count = sum(ack["profile"] == "CLASSIC" for ack in after)
@@ -65,7 +74,7 @@ def analyze_trial(report, events):
     require(conformant is experiment["post_alarm_conformant"], "Conformità non coerente.")
 
     opens = [row for row in events if row["event"] == "channel_opened" and row["monotonic_ns"] < end]
-    require(opens == experiment["tls_openings"] and bool(opens), "Aprire TLS non confermato dai log.")
+    require(opens == experiment["tls_openings"] and bool(opens), "Aperture TLS non confermate dai log.")
     opened = opens[0]
     initial_ms = (opened["monotonic_ns"] - opened["channel_open_started_ns"]) / 1e6
     require(initial_ms >= 0 and math.isclose(initial_ms, opened["open_to_verified_tls_ms"]),
@@ -79,7 +88,7 @@ def analyze_trial(report, events):
             and unconfirmed == experiment["unconfirmed_sequences"], "Invii senza risposta non coerenti.")
 
     reaction = gap = None
-    if report["strategy"] == "adaptive":
+    if strategy == "adaptive":
         decision = report["decisions"][-1]
         first = next(ack for ack in after if ack["profile"] == "HYBRID")
         previous = next(ack for ack in reversed(acks) if ack["profile"] == "CLASSIC")
@@ -140,6 +149,8 @@ def read_trials(archive):
             if status == "passed":
                 require(report["status"] == "complete" and report["run_id"] == row["run_id"],
                         "Rapporto di un caso riuscito incompleto.")
+                require(all(report["experiment"][key] == summary[key] for key in CONFIGURATION_FIELDS[1:]),
+                        "Configurazione della prova diversa dal riepilogo.")
                 payload = get_record(archive, directory + "/" + row["target"] + "-events.jsonl")
                 row.update(analyze_trial(report, [json.loads(line) for line in payload.splitlines()]))
             else:
@@ -167,6 +178,45 @@ def condition_rows(rows):
         yield result
 
 
+def read_campaigns(paths):
+    rows = []
+    blocks = []
+    run_ids = set()
+    seeds = set()
+    configuration = None
+    sources = None
+    multiple = len(paths) > 1
+    for path in paths:
+        with tarfile.open(path, "r:gz") as archive:
+            summary, revision, trials = read_trials(archive)
+        settings = {key: summary[key] for key in CONFIGURATION_FIELDS}
+        seed = summary["seed"]
+        if configuration is None:
+            configuration, sources = settings, revision
+        if multiple:
+            require(revision is not None and revision == sources, "Sorgenti diversi fra i blocchi.")
+            require(settings == configuration, "Configurazione diversa fra i blocchi.")
+            require(seed not in seeds, "Seed ripetuto fra i blocchi.")
+            current_ids = [trial["run_id"] for trial in trials if trial["run_id"]]
+            require(len(set(current_ids)) == len(current_ids) and run_ids.isdisjoint(current_ids),
+                    "Un identificativo di prova compare più volte.")
+            run_ids.update(current_ids)
+            for trial in trials:
+                trial["block_seed"] = seed
+        seeds.add(seed)
+        blocks.append({"archive": "/".join(path.parts[-2:]), "seed": seed, "attempts": len(trials),
+                       "passed": summary["passed"], "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
+        rows.extend(trials)
+
+    metadata = {"attempts": len(rows), "passed": sum(block["passed"] for block in blocks),
+                "mode": configuration["mode"], "software": sources}
+    if multiple:
+        metadata.update(configuration=configuration, blocks=blocks)
+    else:
+        metadata["seed"] = blocks[0]["seed"]
+    return metadata, rows
+
+
 def write_csv(path, rows):
     columns = list(dict.fromkeys(key for row in rows for key in row))
     with path.open("x", encoding="utf-8", newline="") as stream:
@@ -177,20 +227,17 @@ def write_csv(path, rows):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("archive", type=Path)
+    parser.add_argument("archive", type=Path, nargs="+")
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     try:
-        with tarfile.open(args.archive, "r:gz") as archive:
-            summary, sources, rows = read_trials(archive)
+        metadata, rows = read_campaigns(args.archive)
         conditions = list(condition_rows(rows))
         args.output.mkdir(parents=True)
         write_csv(args.output / "trials.csv", rows)
         write_csv(args.output / "by_condition.csv", conditions)
-        metadata = {"attempts": len(rows), "passed": summary["passed"], "seed": summary["seed"],
-                    "mode": summary["mode"], "software": sources}
         (args.output / "analysis.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
-        print("Verificati {} tentativi, {} riusciti. {}".format(len(rows), summary["passed"], args.output))
+        print("Verificati {} tentativi, {} riusciti. {}".format(len(rows), metadata["passed"], args.output))
     except (OSError, KeyError, ValueError, StopIteration, IndexError, tarfile.TarError) as error:
         parser.exit(1, "Analisi non riuscita: {}\n".format(error))
 

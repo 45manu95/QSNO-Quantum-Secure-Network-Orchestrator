@@ -17,7 +17,7 @@ Una copia unica di prova con rete, logica e crittografia ha superato 22 test aut
 | Policy, eventi e telemetria, chiamante dell'helper, prove SDN sulla VM e timestamp di ricezione dell'allarme | Roberto (A) | [Logica a `5dbb7ad`](https://github.com/45manu95/QSNO-Quantum-Secure-Network-Orchestrator/tree/5dbb7adeeac24df06e5075ff841814b5fec8b67f) |
 | OpenSSL 3.5.9, sonda TLS verificata sui due gruppi, 12/12 controlli nella topologia, liboqs 0.16.0 con 30 esecuzioni per algoritmo, contratto v1 ed esempi | Manuel (B) | [Crittografia a `9d031b1`](https://github.com/45manu95/QSNO-Quantum-Secure-Network-Orchestrator/tree/9d031b1a55d3ae35fa9700eb28c6d30f415907b6) |
 
-La versione unica è disponibile per revisione nel ramo locale `codex/qsno-demo`. Una copia pulita ha superato i 22 test automatici e la compilazione. Il pacchetto offline include la pagina 3D, i tre replay, i rapporti e la policy Python. L'avvio dall'archivio estratto e i quattro percorsi nel browser sono stati verificati sul Mac. Resta la revisione congiunta prima dell'integrazione su `develop`. [Avvio e uso della demo](../demo/README.md) · [Specifica dell'interfaccia](INTERFACCIA_E_SCENARI_QSNO.md).
+La versione unica è su GitHub in una pull request verso `develop`. GitHub Actions ha eseguito i 22 test automatici e collaudato i quattro percorsi nel browser dopo aver estratto il pacchetto su Windows, macOS e Linux. Il pacchetto offline include la pagina 3D, i tre replay, i rapporti e la policy Python. Restano la revisione congiunta e la prova sui computer della presentazione. [Pull request #1](https://github.com/45manu95/QSNO-Quantum-Secure-Network-Orchestrator/pull/1) · [Avvio e uso della demo](../demo/README.md).
 
 Il [primo report](REPORT_01_2026-11-23.md) resta il riferimento per le verifiche del 18 novembre. Verificare con il collega se l'aggiornamento è stato inviato e se il docente ha risposto sul perimetro. I prossimi aggiornamenti sono previsti il 7 e 21 dicembre e il 4 gennaio.
 
@@ -28,18 +28,18 @@ Il [primo report](REPORT_01_2026-11-23.md) resta il riferimento per le verifiche
 | Laboratorio e misure iniziali | Completata. VM, TLS, liboqs, prime misure e 12 controlli Mininet sui componenti. |
 | Rete, policy e contratto | Completata per la prima demo. Roberto ha pubblicato motore decisionale, chiamante e timestamp di ricezione dell'allarme. Il formato dei messaggi è stato usato da entrambe le parti. |
 | Helper persistente e collaudo locale | Completata. Con codice reale dei due componenti, l'IoT passa all'ibrido e il drone resta sulla stessa connessione. I log distinguono i due ACK. |
-| Demo integrata su Mininet, entro il 13 dicembre | Allarme, batteria e guasto superati dalla stessa revisione di prova. Il ramo locale `codex/qsno-demo` riunisce i componenti e conserva gli stessi sorgenti usati per quei collaudi. Restano la revisione condivisa e la ripetizione su `develop`. |
-| Campagna comparativa, entro il 20 dicembre | Pilota completato. Primo blocco bilanciato verificato, con 120 prove e dieci tentativi per condizione. Ulteriori blocchi dopo la chiusura degli scenari e dell'interfaccia, se c'è tempo sulla VM. |
-| Interfaccia 3D e prova libera, entro il 20 dicembre | Tre replay e prova libera verificati anche dallo ZIP estratto sul Mac. Il pacchetto include gli avviatori per Mac e Windows. Restano la verifica su Windows e la prova sullo schermo da presentazione. [Guida della demo](../demo/README.md). |
+| Demo integrata su Mininet, entro il 13 dicembre | Allarme, batteria e guasto superati dalla stessa revisione di prova. La pull request riunisce i componenti e conserva i report originali. Restano la revisione condivisa e la ripetizione dalla versione integrata su `develop`. |
+| Campagna comparativa, entro il 20 dicembre | Tre blocchi bilanciati, per 360 prove e 30 ripetizioni per condizione. Dati grezzi, tabelle e grafici nella pull request. [Dati e metodo](RISULTATI_CAMPAGNA_MININET.md). |
+| Interfaccia 3D e prova libera, entro il 20 dicembre | Tre replay e prova libera verificati da GitHub dallo ZIP estratto su Windows, macOS e Linux. Restano la prova sui computer che verranno usati all'esame e quella sullo schermo da presentazione. [Guida della demo](../demo/README.md). |
 | Relazione e grafici, entro il 27 dicembre | Tre figure rigenerabili e bozza sperimentale con flusso della decisione e ipotesi di fiducia. Da integrare con il contributo di Roberto su policy e architettura e da rileggere insieme. [Risultati e metodo](RISULTATI_CAMPAGNA_MININET.md). |
 | Slide e demo registrata, entro il 3 gennaio | Da preparare sulla versione candidata. |
 | Verifica e consegna, 10 gennaio | Prove orali, correzioni e revisione finale condivisa. |
 
 Il 4 dicembre il collaudo sulla VM ha verificato insieme il blocco reale sullo switch e la ripresa sull'ibrido. Legge `event_received_monotonic_ns` dalla revisione di Roberto e lo abbina al primo ACK ibrido della stessa prova, dispositivo e policy. Il report distingue il tempo di reazione dall'intervallo fra le risposte. Per l'aggiornamento del 7 dicembre presentare i due avvii nominali e il caso di guasto come collaudo funzionale. [Prima prova](../crypto/results/transition-vm-2026-12-04/report.json) · [Ripetizione](../crypto/results/robustness-vm-2026-12-04/transition/report.json) · [Servizio ibrido spento](../crypto/results/robustness-vm-2026-12-04/hybrid-unavailable/report.json).
 
-Il pilota e il primo blocco hanno usato una finestra di 20 secondi per prova, evento al decimo secondo e messaggi da 1.024 byte con intervallo previsto di 500 ms. Nel primo blocco tutte le prove hanno avuto l'esito previsto. Ibrido fisso e adattivo terminano la finestra con ACK ibridi in 40/40 prove ciascuno, il classico fisso termina con ACK classici in 40/40. I tempi delle 40 transizioni adattive sono stati ricalcolati dai log e riepilogati per dispositivo e profilo di rete con mediana e quartili. Per il 7 dicembre il blocco fornisce un primo risultato quantitativo da affiancare al collaudo funzionale. [Riepilogo e archivio del pilota e del primo blocco](../crypto/README.md#pilota-e-campagna-comparativa).
+Il pilota e i tre blocchi comparativi usano una finestra di 20 secondi per prova, evento al decimo secondo e messaggi da 1.024 byte con intervallo previsto di 500 ms. I tempi delle transizioni adattive sono stati ricalcolati dai log e riepilogati per dispositivo e profilo di rete con mediana e quartili. Per il 7 dicembre la campagna affianca il collaudo funzionale dei tre scenari. [Configurazione e archivi](../crypto/README.md#pilota-e-campagna-comparativa).
 
-La [bozza dell'aggiornamento del 7 dicembre](REPORT_2026-12-07.md) riporta i contributi, il collaudo e i risultati del primo blocco. È pronta per la rilettura congiunta prima dell'invio.
+La bozza dell'aggiornamento del 7 dicembre riporta contributi, collaudi e risultati della campagna completa. È pronta per la rilettura congiunta prima dell'invio. [Bozza per il docente](REPORT_2026-12-07.md).
 
 ## 1. Risultato da consegnare
 
@@ -210,7 +210,7 @@ Manuel definisce anche il formato applicativo dei messaggi tra helper e server. 
 
 ### Fino al 6 dicembre — stato del prototipo e report
 
-L'helper mantiene la connessione, il collaudo congiunto è riuscito ed esiste un primo blocco di 120 misure. Entro il 6 dicembre allineare la bozza da inviare il 7, identificare le modifiche locali da integrare e condividere i quattro scenari e il formato degli eventi per la demo. [Bozza per il docente](REPORT_2026-12-07.md).
+L'helper mantiene la connessione, i tre collaudi congiunti sono riusciti e la campagna ha raccolto 360 prove. Entro il 6 dicembre rileggere insieme la bozza da inviare il 7 e verificare la pull request che riunisce progetto, risultati e demo. [Bozza per il docente](REPORT_2026-12-07.md) · [Pull request #1](https://github.com/45manu95/QSNO-Quantum-Secure-Network-Orchestrator/pull/1).
 
 ### 7–13 dicembre — integrazione e tre scenari verificati
 
@@ -226,7 +226,7 @@ L'helper mantiene la connessione, il collaudo congiunto è riuscito ed esiste un
 
 **Manuel (7 h).** 3 h per collaudo di presentazione, leggibilità sul proiettore e correzioni dell'interfaccia. 2 h per verificare il servizio Python, la vista alternativa e il pacchetto da provare offline. 2 h per confronto con i rapporti, revisione con Roberto e aggiornamento del 21 dicembre.
 
-**Verifica del 20 dicembre.** Si possono riprodurre i tre scenari nel browser e ottenere due decisioni diverse nella prova libera cambiando solo l'allarme o la batteria. Le schermate mostrano l'origine dei risultati. Il blocco da 120 fornisce i dati per la relazione. Se restano ore e una finestra sulla VM, valutare ulteriori blocchi bilanciati verificando che l'esperimento resti confrontabile. [Compiti e criteri dell'interfaccia](INTERFACCIA_E_SCENARI_QSNO.md#5-compiti-tempi-e-criteri-di-accettazione).
+**Verifica del 20 dicembre.** I tre scenari si riproducono nel browser e la prova libera mostra due decisioni diverse cambiando solo l'allarme o la batteria. Le schermate mostrano l'origine dei risultati. La campagna da 360 prove fornisce i dati per la relazione. [Compiti e criteri dell'interfaccia](INTERFACCIA_E_SCENARI_QSNO.md#5-compiti-tempi-e-criteri-di-accettazione).
 
 ### 21–27 dicembre — analisi e relazione, 3 h a testa
 
@@ -292,7 +292,7 @@ Il link server–switch resta uguale nelle prove. Il ritardo nella tabella non �
 - Tre policy: classica fissa, ibrida fissa, adattiva.
 - Due profili client: IoT e drone.
 - Due condizioni di rete: nominale e degradata.
-- Le combinazioni sono **12**. Il pilota e il primo blocco bilanciato da **10 ripetizioni per combinazione (120 prove)** sono completati. Se gli scenari d'esame e l'interfaccia sono pronti, si possono aggiungere fino a due blocchi da 120 sulla stessa configurazione verificata. Riportare il numero effettivo di tentativi e di esiti validi per combinazione.
+- La campagna completa copre **12 combinazioni, 30 ripetizioni ciascuna e 360 prove**. Il riepilogo documenta tentativi, esiti, checksum e revisione del software per tutti e tre i blocchi. [Risultati per condizione](../crypto/results/campaign-360-vm-2026-12-04/by_condition.csv).
 - Eseguire le prove in serie con ordine mescolato e seed salvato per ogni blocco. Usare una finestra esclusiva sulla VM e uno stato iniziale controllato a ogni prova.
 - Usare lo stesso carico in tutte le strategie. Il blocco verificato usa messaggi applicativi e ACK da 1.024 byte, intervallo di invio previsto di 500 ms e finestra di 20 secondi con evento al secondo 10. Se la connessione iniziale fallisce, registrare il fallimento della prova.
 - Aprire una nuova connessione all'inizio di ciascuna prova e dopo un cambio di profilo. Usare handshake completi, senza resumption o 0-RTT nel confronto principale.
@@ -341,7 +341,13 @@ Produrre tre figure principali con mediane, intervalli interquartili e numerosit
 11. Avvio, stop e reset eliminano soltanto processi e stato del test identificati; non disturbano le sessioni del collega.
 12. Un secondo studente riproduce la demo seguendo il README, senza istruzioni a voce aggiuntive.
 
-Test automatici piccoli e mirati per priorità delle policy, capacità, eventi duplicati e stati di errore. Gli aspetti TLS/OpenFlow richiedono verifiche integrate sulla VM; controlli statici su Mac o Windows non li sostituiscono. Automazioni locali/GitHub Actions possono verificare logica e formato dei dati; non presentarle come prova di funzionamento Mininet se non lo eseguono.
+| Verifiche | Dove si trovano le evidenze |
+|---|---|
+| 1–5. Apertura TLS, blocco selettivo e risposta dopo il cambio | [12 controlli Mininet sui componenti](../crypto/results/verified-2026-11-18/mininet-tls-report.json) · [Tre scenari integrati](../crypto/results/scenarios-vm-2026-12-04/verification.json) · [Controlli del certificato](../crypto/README.md#servizi-tls-e-interfaccia-per-qsno) |
+| 6–8. Capacità, guasti e recupero dei comandi | [Test di policy](../tests/test_policy_events.py) · [Test sulle risposte dell'helper](../tests/test_helper_result.py) · [Collaudo TLS e socket Unix sul Mac](../crypto/README.md#prima-fase-del-cambio-di-profilo) |
+| 9–10. Telemetria e reset dell'allarme | [Test di telemetria](../tests/test_telemetry.py) · [Collaudi della prova libera](../demo/README.md#collaudo-su-github) |
+| 11. Pulizia delle risorse di rete | [Verifica della campagna Mininet](../crypto/results/campaign-360-vm-2026-12-04/analysis.json) |
+| 12. Riproduzione da parte di un secondo studente | L'avvio automatico da un nuovo ZIP è stato verificato sui tre sistemi da GitHub. Resta la prova autonoma di Roberto e Manuel sui computer di presentazione. |
 
 ## 9. Rischi e decisioni di recupero
 
@@ -350,7 +356,7 @@ Test automatici piccoli e mirati per priorità delle policy, capacità, eventi d
 | Entro la prima sessione manca una modalità per mantenere TLS aperto e leggere il gruppo | Passare a un client/server minimo collegato a OpenSSL 3.5.9 e collaudare su loopback prima di Mininet |
 | Helper incompleto al 6 dicembre | Mostrare al docente la parte reale riuscita e i passaggi ancora aperti. Usare la riserva per il cambio IoT con ACK verificato |
 | Uno scenario Mininet è instabile al 13 dicembre | Dare precedenza a sequenza, timeout, verifica dell'ACK e ripristino. Sviluppare l'interfaccia usando i rapporti già validi, quindi aggiungere il replay del terzo scenario dopo il collaudo |
-| Finestra sulla VM troppo breve per 360 prove | Usare il blocco verificato da 120 e dichiarare numerosità, esiti e limiti. Riservare il tempo sulla VM al collaudo degli scenari d'esame |
+| Interruzione durante una campagna futura | Conservare i riepiloghi e i log, verificare gli esiti completi e ripetere dall'inizio eventuali prove interrotte. Documentare il recupero nei metadati |
 | 3D lento o indisponibile sul portatile o sul proiettore | Usare la vista alternativa con la stessa sequenza e gli stessi dati. Provare la copia offline su entrambi i computer prima della registrazione |
 | Interfaccia in ritardo | Chiudere prima i tre replay, la lettura delle decisioni e la prova libera locale. Concentrare le rifiniture 3D sulla leggibilità in aula |
 | Primo risultato non mostra un vantaggio prestazionale di QSNO | Verificare la metodologia e presentare il trade-off osservato; non modificare i dati o scegliere solo scenari favorevoli |

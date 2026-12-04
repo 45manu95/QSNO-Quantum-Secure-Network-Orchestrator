@@ -46,4 +46,4 @@ L'archivio include la pagina compilata, i rapporti dei tre scenari e i moduli or
 
 Il controllo della pull request verso `develop` esegue i test Python, compila il browser e apre il pacchetto estratto su Windows, macOS e Linux. Chromium verifica i tre replay, i controlli 3D e 2D, il rapporto scaricabile e gli esiti della prova libera. Il pacchetto riuscito è disponibile tra gli artefatti del relativo controllo GitHub Actions.
 
-Le prove di rete con TLS, Ryu e Open vSwitch si eseguono sulla VM Mininet. I replay del pacchetto provengono dai tre rapporti della revisione sperimentale registrata. [Specifica e criteri di verifica](../docs/INTERFACCIA_E_SCENARI_QSNO.md).
+Le prove di rete con TLS, Ryu e Open vSwitch si eseguono sulla VM Mininet. I replay del pacchetto provengono dai tre rapporti della revisione sperimentale registrata. GitHub Actions ricalcola le tabelle della campagna dai log originali e le confronta con quelle pubblicate. [Specifica e criteri di verifica](../docs/INTERFACCIA_E_SCENARI_QSNO.md) · [Dati e metodo](../docs/RISULTATI_CAMPAGNA_MININET.md).
