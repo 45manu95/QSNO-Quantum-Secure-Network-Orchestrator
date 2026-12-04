@@ -212,19 +212,22 @@ function setMode(free: boolean) {
   get("simulation").hidden = !free;
   get("workspace").classList.toggle("free-mode", free);
   get("origin").classList.toggle("simulation-origin", free);
-  text("origin-label", free ? "Simulazione della policy" : "Registrazione Mininet");
+  text("origin-label", free ? "Simulazione della policy"
+    : scenario.replay.origin === "mininet_recording" ? "Registrazione Mininet" : "Registrazione locale · SDN simulato");
   drawViewNote();
 }
 
 function loadScenario(index: number) {
   stop();
   preview.cancel();
-  setMode(false);
   scenario = scenarios[index];
+  setMode(false);
   steps = stepsFor(scenario);
   positions = playbackPositions(steps);
   scenarioButtons.forEach((button, i) => button.setAttribute("aria-pressed", String(i === index)));
-  text("network-info", (scenario.replay.network_profile === "nominal" ? "Rete nominale" : "Rete degradata") + " · 2 client");
+  const profile = scenario.replay.network_profile;
+  const networkLabel = profile === null ? "Collegamento locale" : profile === "nominal" ? "Rete nominale" : "Rete degradata";
+  text("network-info", networkLabel + " · 2 client");
   position.max = String(Math.ceil(positions.at(-1) ?? 0));
   download.href = scenario.report;
   download.download = "qsno-" + scenario.replay.scenario + "-report.json";
@@ -301,10 +304,9 @@ function drawStep() {
     else button.removeAttribute("aria-current");
   });
   const ev = step.event;
-  const fields: [string, string][] = [
-    ["Prova", scenario.replay.run_id], ["Revisione", scenario.replay.project_commit.slice(0, 8)],
-    ["Istante del passaggio", formatMs(step.at)],
-  ];
+  const fields: [string, string][] = [["Prova", scenario.replay.run_id]];
+  if (scenario.replay.project_commit) fields.push(["Revisione", scenario.replay.project_commit.slice(0, 8)]);
+  fields.push(["Istante del passaggio", formatMs(step.at)]);
   if (ev && "policy_version" in ev) fields.push(["Versione della policy", String(ev.policy_version)]);
   if (ev && "group" in ev) fields.push(["Gruppo TLS", ev.group]);
   if (ev?.kind === "ack") fields.push(["Risposta applicativa", "ACK " + ev.sequence]);

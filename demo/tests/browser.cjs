@@ -120,6 +120,8 @@ async function main() {
     await submit("Ibrido richiesto");
     await page.getByText("Capacità e disponibilità del servizio", { exact: true }).click();
     await page.locator("#preview-service").uncheck();
+    assert.equal(await page.locator("#prediction-title").innerText(), "Esito previsto");
+    assert.equal(await page.locator("#preview-alarm").innerText(), "Allarme attivo");
     await submit("Connessione bloccata");
     assert.match(await page.locator("#prediction-reason").innerText(), /servizio ibrido è spento/);
     await page.locator("#preview-service").check();
@@ -142,6 +144,7 @@ async function main() {
     await battery(30);
     await submit("Ibrido richiesto");
     await battery(29);
+    assert.equal(await page.locator("#prediction-title").innerText(), "Esito previsto");
     await submit("Classico richiesto");
     await page.locator("#preview-minimum").selectOption("HYBRID");
     await submit("Ibrido richiesto");

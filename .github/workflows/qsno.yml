@@ -44,6 +44,15 @@ jobs:
             --output "$RUNNER_TEMP/qsno-campaign"
           cmp "$RUNNER_TEMP/qsno-campaign/trials.csv" crypto/results/campaign-360-vm-2026-12-04/trials.csv
           cmp "$RUNNER_TEMP/qsno-campaign/by_condition.csv" crypto/results/campaign-360-vm-2026-12-04/by_condition.csv
+      - name: Confronta i tre replay con i log originali
+        if: runner.os == 'Linux'
+        run: |
+          mkdir "$RUNNER_TEMP/qsno-replays"
+          for scenario in transition battery-drop hybrid-unavailable; do
+            python -B -m demo.build_replay "crypto/results/scenarios-vm-2026-12-04/$scenario" \
+              --output "$RUNNER_TEMP/qsno-replays/$scenario.json"
+            cmp "$RUNNER_TEMP/qsno-replays/$scenario.json" "demo/replays/$scenario.json"
+          done
       - name: Dipendenze della demo
         run: npm --prefix demo ci
       - name: Chromium con dipendenze su Linux

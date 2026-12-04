@@ -24,8 +24,8 @@ type Replay = {
   origin: "mininet_recording" | "loopback_recording";
   scenario: string;
   run_id: string;
-  project_commit: string;
-  network_profile: "nominal" | "degraded";
+  project_commit: string | null;
+  network_profile: "nominal" | "degraded" | null;
   parameters: { initial_battery_pct?: number; stability_seconds?: number };
   events: ReplayEvent[];
 };

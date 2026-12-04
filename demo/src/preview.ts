@@ -143,10 +143,10 @@ export function installPreview(showOnMap: (target: Client, result?: Prediction) 
     void run("reset");
   });
   field("preview-reset").addEventListener("click", reset);
-  targetInput.addEventListener("change", () => {
+  form.addEventListener("input", () => {
     tidy();
+    drawBattery();
     initial();
   });
-  battery.addEventListener("input", drawBattery);
   return { reset, cancel: tidy };
 }

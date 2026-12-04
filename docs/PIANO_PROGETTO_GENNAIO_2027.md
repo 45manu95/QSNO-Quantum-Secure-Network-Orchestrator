@@ -19,7 +19,7 @@ Una copia unica di prova con rete, logica e crittografia ha superato 22 test aut
 
 La versione unica è su GitHub in una pull request verso `develop`. GitHub Actions ha eseguito i 22 test automatici e collaudato i quattro percorsi nel browser dopo aver estratto il pacchetto su Windows, macOS e Linux. Il pacchetto offline include la pagina 3D, i tre replay, i rapporti e la policy Python. Restano la revisione congiunta e la prova sui computer della presentazione. [Pull request #1](https://github.com/45manu95/QSNO-Quantum-Secure-Network-Orchestrator/pull/1) · [Avvio e uso della demo](../demo/README.md).
 
-Il [primo report](REPORT_01_2026-11-23.md) resta il riferimento per le verifiche del 18 novembre. Verificare con il collega se l'aggiornamento è stato inviato e se il docente ha risposto sul perimetro. I prossimi aggiornamenti sono previsti il 7 e 21 dicembre e il 4 gennaio.
+La nota del 23 novembre conserva le verifiche del 18 novembre. Il primo aggiornamento al docente è previsto il 7 dicembre, con i successivi il 21 dicembre e il 4 gennaio. La bozza del 7 dicembre chiede conferma del perimetro del prototipo. [Nota del 23 novembre](REPORT_01_2026-11-23.md) · [Bozza per il docente](REPORT_2026-12-07.md).
 
 ### Avanzamento al 4 dicembre
 
@@ -219,6 +219,8 @@ L'helper mantiene la connessione, i tre collaudi congiunti sono riusciti e la ca
 **Manuel (7 h).** 2 h per integrare helper e TLS e ripetere i casi dalla copia comune. 2 h per verificare che la build comune mostri la stessa sequenza dei log. 3 h per ripetere su quella copia i casi della prova libera e controllare avvio e ripristino.
 
 **Verifica del 13 dicembre.** I tre casi avviano Mininet da uno stato pulito, verificano l'esito con lo switch e l'helper e lasciano un rapporto leggibile. Il caso batteria mostra il primo campione in attesa, il secondo coerente dopo almeno 10 secondi e il primo ACK classico sulla nuova connessione. Nel browser si può riprodurre almeno il cambio riuscito, con dati coerenti con il rapporto.
+
+Per integrare la pull request scegliere l'opzione di merge che conserva la cronologia dei branch. Il comando di collaudo dalla copia integrata verifica che le revisioni di rete e logica usate come riferimento siano nella cronologia di `develop`. [Avvio dalla copia integrata](../crypto/README.md#avvio-dalla-copia-integrata).
 
 ### 14–20 dicembre — interfaccia 3D e prova libera
 
