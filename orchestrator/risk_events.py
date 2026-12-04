@@ -80,6 +80,7 @@ def process_events(lines, run_id, target, client, server, block, send=apply_prof
         decision_ms = (time.monotonic_ns() - received_ns) / 1_000_000
         info = {"run_id": run_id, "target_id": target, "event_id": event_id,
                 "event_status": "PROCESSED", "severity": severity,
+                "event_received_monotonic_ns": received_ns,
                 "event_to_decision_ms": decision_ms, "event_to_sdn_verified_ms": None,
                 "alarm_active": target in policy.active_alarms, "reason": decision["reason"]}
         required_action = (decision["decision"], decision["desired_profile"])
