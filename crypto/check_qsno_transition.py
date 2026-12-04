@@ -460,6 +460,8 @@ def main():
     parser.add_argument("--server-name", default="qsno-server")
     parser.add_argument("--profile", choices=("nominal", "degraded"), default="nominal")
     args = parser.parse_args()
+    if sys.platform == "darwin" and sys.version_info < (3, 10):
+        parser.error("Su macOS usa Python 3.10 o successivo per confrontare i tempi dei due processi.")
     if args.project_repo is not None and args.network_repo is not None:
         parser.error("--project-repo include già la rete.")
     if args.mode == "mininet" and args.project_repo is None and args.network_repo is None:
