@@ -1,0 +1,23 @@
+{
+  "attempts": 120,
+  "passed": 120,
+  "seed": 2026120401,
+  "mode": "mininet",
+  "software": {
+    "source_sha256": {
+      "check_qsno_transition.py": "d0e5d0f38b4bd058e8d0ad5268bb2df00be723171c843322100d28e40b221228",
+      "check_mininet_tls.py": "6b78e917bf729203ef4a51b0f57e3e9e40960cc059d5387027955f054a43a9c6",
+      "qsno_helper.py": "3c614e6aad73d2114be547ca56e43d88bb1cfe3f314fe8fb8b9962afc3682988",
+      "tls_channel.py": "7fbf935324da35d547696d6ecc8a91eabbd49b881419110267baa89f00a3403d",
+      "tls_stream_demo.c": "8fd37e03ef113c521740f1f917f6aeca494e3c67e2cb79025cff55917b8fb79c",
+      "qsno_tls.py": "94b83b9128718bac7f6b2b5c5129c5356a29384036ffc0e85d3aa6cae213f280",
+      "qsno_campaign.py": "e76824b0da3953a9ea3c29978f207ee03c7089fe76cf332c76b1d27df228fb2f"
+    },
+    "logic_commit": "5dbb7adeeac24df06e5075ff841814b5fec8b67f",
+    "network_commit": "e8a2dd3fc7c5baa3e1c084a068064e592761f706",
+    "openssl": "OpenSSL 3.5.9 29 Sep 2026 (Library: OpenSSL 3.5.9 29 Sep 2026)"
+  },
+  "cleanup_verified": true,
+  "archive_sha256": "c947644b64663fa3d0274a437acac128dada13395e5b6e3ed6f2bf7c56542ee3",
+  "failures": []
+}

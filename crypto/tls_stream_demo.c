@@ -15,7 +15,7 @@
 #include <openssl/ssl.h>
 
 static const char cipher[] = "TLS_AES_256_GCM_SHA384";
-enum { LINE_SIZE = 256 };
+enum { LINE_SIZE = 1025 };
 
 static void fail(const char *message)
 {

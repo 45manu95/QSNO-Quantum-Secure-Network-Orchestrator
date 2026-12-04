@@ -57,18 +57,23 @@ def stop_owned(process):
         process.wait(timeout=3)
 
 
-def verify_checkout(repo, commit):
-    git = command(["git", "-c", "safe.directory=" + str(repo), "-C", str(repo), "rev-parse", "HEAD"])
-    if git.returncode != 0 or git.stdout.strip() != commit:
-        raise RuntimeError("La copia {} deve essere alla revisione {}. Dettagli: {}".format(
-            repo, commit, git.stderr.strip() or git.stdout.strip()))
-    dirty = command(["git", "-c", "safe.directory=" + str(repo), "-C", str(repo), "status", "--porcelain", "--untracked-files=no"])
+def verify_checkout(repo, commit, *, allow_descendant=False):
+    git = ["git", "-c", "safe.directory=" + str(repo), "-C", str(repo)]
+    revision = command([*git, "rev-parse", "HEAD"])
+    head = revision.stdout.strip()
+    if revision.returncode != 0:
+        raise RuntimeError("La revisione di {} non è leggibile: {}".format(repo, revision.stderr.strip()))
+    if head != commit and not (allow_descendant and
+                               command([*git, "merge-base", "--is-ancestor", commit, head]).returncode == 0):
+        requirement = "includere la" if allow_descendant else "essere alla"
+        raise RuntimeError(f"La copia {repo} deve {requirement} revisione {commit}. Revisione trovata: {head}.")
+    dirty = command([*git, "status", "--porcelain", "--untracked-files=no"])
     if dirty.returncode != 0 or dirty.stdout.strip():
         raise RuntimeError("La copia {} contiene modifiche tracciate o non è leggibile.".format(repo))
-    return commit
+    return head
 
 
-def preflight_network(repo, output):
+def preflight_network(repo, output, *, allow_descendant=False):
     if sys.platform != "linux" or os.geteuid() != 0:
         raise RuntimeError("Esegui sulla VM Ubuntu usando sudo python3.")
     for path in (repo / "topology/qsno_topology.py", repo / "controller/sdn_client.py"):
@@ -76,7 +81,7 @@ def preflight_network(repo, output):
             raise RuntimeError("File necessario assente: {}".format(path))
     if output.exists():
         raise RuntimeError("La cartella dei risultati esiste gia. Scegli un nome nuovo: {}".format(output))
-    commit = verify_checkout(repo, NETWORK_COMMIT)
+    commit = verify_checkout(repo, NETWORK_COMMIT, allow_descendant=allow_descendant)
     ovs = command(["ovs-vsctl", "br-exists", "s1"])
     if ovs.returncode == 0:
         raise RuntimeError("Esiste gia s1: una rete potrebbe essere attiva. Coordinati con il collega; non la arresto.")

@@ -147,15 +147,15 @@ Dopo il primo ACK valido, l'helper continua a inviare messaggi numerati sullo st
 - `ack` per una risposta applicativa verificata. `source=policy` identifica la conferma di un comando, `source=periodic` una risposta di routine.
 - `profile_switch` per il passaggio fra due profili con ACK. `ack_gap_ms` viene dalla differenza fra `monotonic_ns` del primo ACK sul nuovo canale e `previous_ack_ns` dell'ultimo ACK precedente. Una richiesta per lo stesso profilo genera una nuova conferma senza una riga di cambio.
 
-L'intervallo fra ACK include la cadenza del traffico, il cambio di canale e l'attesa della risposta. Confrontarlo con gli intervalli fra ACK quando il profilo resta stabile. Per la misura distinta «allarme → primo ACK ibrido», il registro dell'orchestratore deve esporre `event_received_ns`, l'istante monotono di ricezione già calcolato in `risk_events.py`. Associare quel record all'ACK `source=policy` usando `run_id`, `target_id` e `policy_version`, con i processi sulla stessa VM. I messaggi di controllo v1 hanno la stessa struttura.
+L'intervallo fra ACK include la cadenza del traffico, il cambio di canale e l'attesa della risposta. Confrontarlo con gli intervalli fra ACK quando il profilo resta stabile. La misura distinta «allarme → primo ACK ibrido» parte da `event_received_monotonic_ns` nell'allarme elaborato da QSNO. Il runner lo abbina al primo ACK ibrido con `source=policy` e gli stessi `run_id`, `target_id`, `policy_id` e `policy_version`. I tempi vengono da `time.monotonic_ns()` sulla stessa macchina durante la stessa prova. La differenza fra i tempi divisa per 1.000.000 dà i millisecondi.
 
-La prova sul Mac ha verificato la sequenza crescente durante il cambio dell'IoT, l'uso continuato dello stesso canale da parte del drone, il calcolo dell'intervallo dai due ACK e l'interruzione di un ACK classico rimasto in attesa. La sequenza con Ryu e Mininet va ancora verificata sulla VM.
+La prova sul Mac ha verificato la sequenza crescente durante il cambio dell'IoT, l'uso continuato dello stesso canale da parte del drone, il calcolo dell'intervallo dai due ACK e l'interruzione di un ACK classico rimasto in attesa.
 
 ### Prova unica con allarme e switch
 
 `check_qsno_transition.py` automatizza il percorso completo. Entrambi i client partono sul classico. Dopo almeno tre ACK dell'IoT e del drone, il lettore di Roberto riceve un allarme alto per l'IoT. Il programma controlla che il primo ACK ibrido appartenga alla policy dell'allarme e che il drone continui sulla propria connessione classica. In modalità Mininet, un nuovo tentativo TCP dell'IoT sulla porta 4433 deve andare in timeout e il contatore dei pacchetti scartati dalla regola dell'IoT deve aumentare.
 
-Il runner usa la revisione della logica `a6d742320cd04f985701d7ab0e58d167b3fe4c41` e quella di rete `e8a2dd3fc7c5baa3e1c084a068064e592761f706`. Sulla VM tenere Ryu già avviato con il controller di progetto e lasciare libera la rete Mininet. Dalla copia della cartella `crypto` sulla VM:
+Il runner usa la revisione della logica `5dbb7adeeac24df06e5075ff841814b5fec8b67f` e quella di rete `e8a2dd3fc7c5baa3e1c084a068064e592761f706`. Sulla VM tenere Ryu già avviato con il controller di progetto e lasciare libera la rete Mininet. Dalla copia della cartella `crypto` sulla VM:
 
 ```bash
 lab="$HOME/qsno-crypto"
@@ -166,9 +166,54 @@ sudo python3 -B check_qsno_transition.py --mode mininet \
   --output "$lab/results/qsno-transition-$(date -u +%Y%m%dT%H%M%SZ)"
 ```
 
-Indicare i percorsi effettivi delle due copie Git se diversi. La prova avvia i propri processi e la propria rete, poi rimuove la regola e le risorse che ha creato. `report.json` contiene le decisioni, gli ACK prima e dopo, le evidenze sullo switch, le revisioni e gli hash dei sorgenti impiegati. Il campo `injection_to_ack_ms` parte dall'istante di consegna dell'evento al lettore. Per le misure finali resta da salvare il timestamp della ricezione nel log dell'orchestratore.
+Indicare i percorsi effettivi delle due copie Git se diversi. La prova avvia i propri processi e la propria rete, poi rimuove la regola e le risorse che ha creato. `report.json` contiene le decisioni, gli ACK prima e dopo, le evidenze sullo switch, le revisioni e gli hash dei sorgenti impiegati. Usare `event_to_first_hybrid_ack_ms` come tempo di reazione e `ack_gap_ms` per l'intervallo percepito dal client. Il campo `injection_to_ack_ms` resta disponibile per confrontare i collaudi precedenti e parte dall'istante di consegna dell'evento al lettore.
 
-Con `--mode loopback` si usano TLS e chiamante di Roberto reali sul Mac e una risposta SDN simulata. In questa modalità il report riporta `sdn=simulated` e il controllo della porta classica su Mininet è assente. È la modalità già collaudata.
+Con `--mode loopback` si usano TLS e chiamante di Roberto reali sul Mac e una risposta SDN simulata. In questa modalità il report riporta `sdn=simulated`.
+
+Il 4 dicembre 2026 la prova `switch-nym8x8se` è riuscita sulla VM con profilo nominale, Ryu/OpenFlow e OpenSSL 3.5.9. L'IoT è passato dall'ACK 3 classico all'ACK 4 ibrido. Il drone ha proseguito dall'ACK 3 all'ACK 9 sulla stessa connessione classica. Il tentativo TCP classico dell'IoT è scaduto e il contatore della regola è passato da 6 a 9. Il tempo dall'allarme al primo ACK ibrido è stato 88,215 ms, mentre l'intervallo fra gli ACK è stato 387,037 ms. Sono misure di una singola esecuzione su rete nominale. [Rapporto della VM](results/transition-vm-2026-12-04/report.json) · [Log IoT](results/transition-vm-2026-12-04/iot-events.jsonl) · [Log drone](results/transition-vm-2026-12-04/drone-events.jsonl).
+
+Per ripetere il caso di guasto, aggiungere `--scenario hybrid-unavailable` allo stesso comando e scegliere una nuova cartella con `--output`. Il servizio ibrido resta spento. Il collaudo richiede che l'helper confermi `connection_failed` e poi `BLOCKED`, che lo switch continui a scartare i tentativi classici dell'IoT e che il drone riceva altri ACK sulla sua connessione classica. Il tempo fino all'ACK ibrido è `null` perché la risposta non arriva.
+
+Il 4 dicembre sono riusciti anche la ripetizione del cambio nominale e il caso con servizio ibrido spento. Nella ripetizione l'IoT ha ricevuto il primo ACK ibrido dopo 58,167 ms. Nel caso di guasto il contatore dei pacchetti scartati è salito da 3 a 8 mentre il drone ha continuato dall'ACK 3 al 7. Dopo entrambe le prove sono state verificate la rimozione dello switch, la chiusura del controller e la rimozione dei socket di controllo. [Rapporto della ripetizione](results/robustness-vm-2026-12-04/transition/report.json) · [Rapporto del caso di guasto](results/robustness-vm-2026-12-04/hybrid-unavailable/report.json).
+
+### Pilota e campagna comparativa
+
+Per eseguire il pilota, usare il comando Mininet della sezione precedente con una nuova cartella di output e aggiungere `--matrix --repeats 1 --seed 20261204`. Il programma esegue in serie 12 condizioni, date da tre strategie, due client e due profili di rete. Una prova usa il solo client selezionato come sorgente di traffico. Con `--repeats 10` si pianifica il primo blocco di 120 prove. `summary.json` conserva ordine, seed, esiti e percorsi dei singoli rapporti. Una modalità singola usa `--strategy`, `--target` e `--profile`.
+
+| Strategia | Profilo iniziale | Comportamento all'allarme alto |
+|---|---|---|
+| `fixed-classic` | Classico | Mantiene il classico. La comunicazione continua e il requisito ibrido resta insoddisfatto. |
+| `fixed-hybrid` | Ibrido | Mantiene il canale ibrido già verificato. |
+| `adaptive` | Classico | La policy di Roberto applica il blocco del classico e richiede una nuova connessione ibrida. |
+
+Il primo ACK valido avvia la finestra di 20 secondi. L'allarme entra nel lettore al decimo secondo. I messaggi e gli ACK sono righe applicative da 1.024 byte ciascuna, comprensive degli identificativi e del carattere di fine riga. L'helper tenta un messaggio ogni 500 ms e attende la risposta in corso prima di inviarne un altro. I byte applicativi descrivono il carico assegnato. Per misurare il traffico di rete comprensivo di TLS, TCP e ritrasmissioni serviranno contatori o catture validati separatamente.
+
+Il report riporta apertura del canale, ACK prima e dopo l'allarme, profilo osservato dopo l'allarme ed eventuali invii privi di conferma entro la finestra. Il tempo di apertura parte prima dell'avvio del processo TLS e include TCP e verifica di TLS. I tempi di cambio compaiono solo quando si osserva un nuovo canale ibrido. Nel caso classico fisso una prova può riuscire secondo la strategia e risultare non conforme al requisito ibrido. I log di ciascuna prova restano disponibili per ricostruire gli intervalli e gli esiti.
+
+Il pilota del 4 dicembre ha completato 12 prove su Mininet con Ryu e OpenSSL 3.5.9. Nelle quattro prove adattive, il primo ACK ibrido è arrivato tra 73,738 e 129,974 ms su rete nominale, e tra 430,629 e 514,410 ms su rete degradata. Ogni combinazione ha una sola osservazione. Il classico fisso ha proseguito sul classico in quattro condizioni su quattro. L'ibrido fisso ha mantenuto la stessa connessione ibrida in quattro condizioni su quattro. [Misure del pilota](results/pilot-vm-2026-12-04/summary.csv) · [Ordine e seed](results/pilot-vm-2026-12-04/summary.json) · [Rapporti e log originali](results/pilot-vm-2026-12-04/raw.tar.gz).
+
+Il primo blocco bilanciato del 4 dicembre ha completato **120 prove su 120** con l'esito previsto, dieci per combinazione, sulla stessa revisione del pilota e con seed `2026120401`. Il profilo osservato nell'ultimo ACK della finestra era ibrido in 40/40 prove adattive e 40/40 prove ibride fisse. In 40/40 prove classiche fisse il profilo era ancora classico. In cinque prove adattive è arrivato un ACK classico tra la ricezione dell'allarme e la conferma della regola SDN. Dopo quella conferma, i log delle prove adattive mostrano solo ACK ibridi.
+
+| Dispositivo | Rete | Prove adattive | Reazione mediana (ms) | Dal primo al terzo quartile (ms) | Intervallo mediano fra ultimo ACK classico e primo ibrido (ms) |
+|---|---|---:|---:|---:|---:|
+| IoT | Nominale | 10 | 247,2 | 101,2–413,3 | 463,8 |
+| IoT | Degradata | 10 | 507,8 | 480,5–673,3 | 813,1 |
+| Drone | Nominale | 10 | 183,2 | 135,3–195,6 | 434,6 |
+| Drone | Degradata | 10 | 419,1 | 409,8–583,6 | 670,5 |
+
+Il tempo di reazione va dalla ricezione dell'allarme al primo ACK sulla nuova connessione ibrida. L'intervallo tra gli ACK include anche il tempo trascorso dall'ultimo messaggio classico confermato. I risultati si riferiscono a client emulati, un allarme simulato e il carico applicativo di questa campagna. [Riepilogo per condizione](results/block-120-vm-2026-12-04/by_condition.csv) · [Dati per prova](results/block-120-vm-2026-12-04/trials.csv) · [Rapporti e log originali](results/block-120-vm-2026-12-04/raw.tar.gz) · [Revisioni e verifica di ripristino](results/block-120-vm-2026-12-04/analysis.json).
+
+`analyze_qsno_campaign.py` ricontrolla i conteggi, i profili, il legame tra allarme e ACK e i tempi direttamente dall'archivio. Usare `python3 crypto/analyze_qsno_campaign.py <archivio> --output <cartella-nuova>` dalla radice di QSNO. Produce `trials.csv` con una riga per tentativo e `by_condition.csv` con tentativi, esiti, conformità, numerosità, mediane e quartili per condizione. Le prove fallite restano nel conteggio. Le mediane usano i tempi dei casi riusciti e applicabili. Per una sola misura i quartili restano vuoti.
+
+`plot_qsno_campaign.py` usa Matplotlib per generare tre figure PNG a partire dallo stesso archivio. Per rigenerarle dalla radice di QSNO, usare un ambiente Python con `matplotlib` installato. Le figure del primo blocco sono state verificate con Matplotlib 3.11.2.
+
+```bash
+python3 crypto/plot_qsno_campaign.py \
+  crypto/results/block-120-vm-2026-12-04/raw.tar.gz \
+  --output /tmp/qsno-figure
+```
+
+Le figure salvate e la loro interpretazione sono nella [sezione sperimentale della relazione](../docs/RISULTATI_CAMPAGNA_MININET.md).
 
 ## Servizi TLS e interfaccia per QSNO
 

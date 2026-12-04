@@ -2,18 +2,19 @@
 
 Progetto del corso di Network Security di Manuel Ganino e Roberto Di Bella. L'obiettivo è realizzare un orchestratore SDN che adatti i profili crittografici alle capacità dei dispositivi, alla rete e a eventi di rischio simulati. Consegna interna: **10 gennaio 2027**.
 
-## Stato del prototipo — 19 novembre 2026
+## Stato del prototipo — 4 dicembre 2026
 
-Sono disponibili i componenti TLS classico/ibrido, i benchmark delle primitive e una prima verifica integrata Mininet/SDN con **12 controlli superati su 12**. Il motore decisionale automatico e il client con traffico continuativo sono i prossimi componenti da sviluppare.
+Il prototipo è stato collaudato sulla VM con Mininet, Open vSwitch e Ryu. Dopo un allarme simulato QSNO blocca il classico per il client interessato e l'helper apre una nuova connessione TLS ibrida verificata. La prima campagna comparativa ha dato l'esito previsto in **120 prove su 120**.
 
 - [Codice crittografico e istruzioni](crypto/README.md).
-- [Proposta di contratto QSNO ↔ helper v1](docs/CONTRATTO_QSNO_HELPER_V1.md) e [messaggi di esempio](contracts/qsno-helper-v1.examples.json), per lo sviluppo comune; helper persistente ancora da implementare.
+- [Contratto QSNO ↔ helper v1](docs/CONTRATTO_QSNO_HELPER_V1.md) e [messaggi di esempio](contracts/qsno-helper-v1.examples.json).
 - [Risultati originali verificati del 18 novembre](crypto/results/verified-2026-11-18/README.md): 90 esecuzioni di benchmark, 270 misure e report Mininet.
-- [Cosa stiamo costruendo e divisione del lavoro](docs/QUADRO_PROGETTO_E_REPORT.md).
+- [Valutazione sperimentale, con metodo, grafici e dati](docs/RISULTATI_CAMPAGNA_MININET.md).
+- [Quadro iniziale del progetto e divisione del lavoro](docs/QUADRO_PROGETTO_E_REPORT.md).
 - [Piano fino all'esame](docs/PIANO_PROGETTO_GENNAIO_2027.md).
-- [Bozza del primo report al docente, 23 novembre](docs/REPORT_01_2026-11-23.md).
+- [Bozza di aggiornamento al docente, 7 dicembre](docs/REPORT_2026-12-07.md).
 
-Questi file sono condivisi sul branch `feature/crypto-integration`. La rete del collaboratore è sul branch `feature/sdn-infrastructure`; il controllo integrato usa la revisione fissata nelle istruzioni crittografiche. L'integrazione comune avviene su `develop` dopo la revisione delle modifiche.
+Il ramo di sviluppo della parte crittografica è `feature/crypto-integration`. La rete del collaboratore è sul ramo `feature/sdn-infrastructure` e il controllo integrato usa la revisione fissata nelle istruzioni crittografiche. L'integrazione comune avviene su `develop` dopo la revisione delle modifiche.
 
 Il prototipo TLS usa X25519 e X25519MLKEM768 con autenticazione ECDSA. ML-DSA e Falcon sono valutati separatamente; IPsec e IDS reale richiedono un riscontro del docente sul perimetro della prima consegna.
 

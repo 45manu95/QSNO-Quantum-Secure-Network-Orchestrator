@@ -12,6 +12,9 @@ else:
     from qsno_tls import CIPHERSUITE, PROFILES
 
 
+MAX_LINE = 1024
+
+
 class ChannelError(Exception):
     def __init__(self, code, phase, detail):
         super().__init__(detail)
@@ -56,11 +59,11 @@ class TLSChannel:
         remaining = deadline - time.monotonic()
         handle = self.process.stdout
         while b"\n" not in self.buffer:
-            if len(self.buffer) == 256:
+            if len(self.buffer) == MAX_LINE:
                 raise ChannelError("internal_error", phase, "Riga del programma TLS troppo lunga.")
             if remaining <= 0 or not select.select([handle], [], [], remaining)[0]:
                 raise ChannelError("timeout", phase, "Scadenza in attesa del programma TLS.")
-            part = os.read(handle.fileno(), 256 - len(self.buffer))
+            part = os.read(handle.fileno(), MAX_LINE - len(self.buffer))
             if not part:
                 code = {
                     "tcp_connect": "connection_failed",
@@ -85,8 +88,10 @@ class TLSChannel:
             raise ChannelError(code, failure_phase, "Verifica fallita nel programma OpenSSL.")
         return line
 
-    def confirm(self, run_id, target_id, sequence, deadline):
+    def confirm(self, run_id, target_id, sequence, deadline, message_bytes=0):
         token = "{} {} {} {}".format(run_id, target_id, self.connection_id, sequence).encode("ascii")
+        if message_bytes:
+            token = token.ljust(message_bytes - len(b"MSG \n"), b" ")
         message = b"MSG " + token + b"\n"
         handle = self.process.stdin
         remaining = deadline - time.monotonic()

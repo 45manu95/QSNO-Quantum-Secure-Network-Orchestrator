@@ -21,20 +21,24 @@ I 14 test della logica sono passati in locale con controller e helper simulati. 
 
 Il [primo report](REPORT_01_2026-11-23.md) resta il riferimento per le verifiche del 18 novembre. Verificare con il collega se l'aggiornamento è stato inviato e se il docente ha risposto sul perimetro. I prossimi aggiornamenti sono previsti il 7 e 21 dicembre e il 4 gennaio.
 
-### Avanzamento al 3 dicembre
+### Avanzamento al 4 dicembre
 
 | Fase | Stato e criterio di completamento |
 |---|---|
 | Laboratorio e misure iniziali | Completata. VM, TLS, liboqs, prime misure e 12 controlli Mininet sui componenti. |
-| Rete, policy e contratto | Completata per la prima demo. Roberto ha pubblicato motore decisionale e chiamante. Il formato dei messaggi è stato usato da entrambe le parti. |
+| Rete, policy e contratto | Completata per la prima demo. Roberto ha pubblicato motore decisionale, chiamante e timestamp di ricezione dell'allarme. Il formato dei messaggi è stato usato da entrambe le parti. |
 | Helper persistente e collaudo locale | Completata. Con codice reale dei due componenti, l'IoT passa all'ibrido e il drone resta sulla stessa connessione. I log distinguono i due ACK. |
-| Demo integrata su Mininet, entro il 13 dicembre | In corso. Serve una finestra con VM raggiungibile e Ryu disponibile. Il runner è pronto per verificare il blocco effettivo della porta classica e gli ACK dei due client. |
-| Campagna comparativa, entro il 20 dicembre | Da fare dopo la demo sulla VM. Primo blocco da 120 prove, poi estensione a 360 se il pilota e la finestra sulla VM lo consentono. |
-| Relazione e grafici, entro il 27 dicembre | Da completare raccogliendo dati, limiti ed evidenze riproducibili. |
+| Demo integrata su Mininet, entro il 13 dicembre | Collaudo tecnico completato. Due cambi nominali superati, più un caso con servizio ibrido spento. In quest'ultimo l'IoT è rimasto bloccato e il drone ha continuato. |
+| Campagna comparativa, entro il 20 dicembre | Pilota completato. Primo blocco bilanciato completato e verificato, con 120 prove e dieci tentativi per condizione. Valutare l'estensione a 360 prove in base alla finestra disponibile sulla VM. |
+| Relazione e grafici, entro il 27 dicembre | Tre figure rigenerabili e sezione sperimentale in bozza. Da integrare con architettura, modello di minaccia e revisione congiunta. [Risultati e metodo](RISULTATI_CAMPAGNA_MININET.md). |
 | Slide e demo registrata, entro il 3 gennaio | Da preparare sulla versione candidata. |
 | Verifica e consegna, 10 gennaio | Prove orali, correzioni e revisione finale condivisa. |
 
-Il collaudo attuale usa collegamenti TLS reali sul Mac e un esito SDN simulato. Il primo aggiornamento utile può mostrare questa evidenza, il runner per la VM e il controllo ancora da eseguire sullo switch. Per la campagna completa, nella logica di Roberto va esportato `event_received_ns` per correlare allarme e primo ACK ibrido.
+Il 4 dicembre il collaudo sulla VM ha verificato insieme il blocco reale sullo switch e la ripresa sull'ibrido. Legge `event_received_monotonic_ns` dalla revisione di Roberto e lo abbina al primo ACK ibrido della stessa prova, dispositivo e policy. Il report distingue il tempo di reazione dall'intervallo fra le risposte. Per l'aggiornamento del 7 dicembre presentare i due avvii nominali e il caso di guasto come collaudo funzionale. [Prima prova](../crypto/results/transition-vm-2026-12-04/report.json) · [Ripetizione](../crypto/results/robustness-vm-2026-12-04/transition/report.json) · [Servizio ibrido spento](../crypto/results/robustness-vm-2026-12-04/hybrid-unavailable/report.json).
+
+Il pilota e il primo blocco hanno usato una finestra di 20 secondi per prova, evento al decimo secondo e messaggi da 1.024 byte con intervallo previsto di 500 ms. Nel primo blocco tutte le prove hanno avuto l'esito previsto. Ibrido fisso e adattivo terminano la finestra con ACK ibridi in 40/40 prove ciascuno, il classico fisso termina con ACK classici in 40/40. I tempi delle 40 transizioni adattive sono stati ricalcolati dai log e riepilogati per dispositivo e profilo di rete con mediana e quartili. Per il 7 dicembre il blocco fornisce un primo risultato quantitativo da affiancare al collaudo funzionale. [Riepilogo e archivio del pilota e del primo blocco](../crypto/README.md#pilota-e-campagna-comparativa).
+
+La [bozza dell'aggiornamento del 7 dicembre](REPORT_2026-12-07.md) riporta i contributi, il collaudo e i risultati del primo blocco. È pronta per la rilettura congiunta prima dell'invio.
 
 ## 1. Risultato da consegnare
 

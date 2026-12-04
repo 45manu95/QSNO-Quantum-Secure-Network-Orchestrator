@@ -247,8 +247,14 @@ class Helper:
             if channel is None:
                 channel = TLSChannel(desired)
                 port = self.config.classic_port if desired == "CLASSIC" else self.config.hybrid_port
+                started_ns = time.monotonic_ns()
                 channel.open(self.config.tls_worker, self.config.host, port, self.config.ca,
                              self.config.server_name, deadline)
+                opened_ns = time.monotonic_ns()
+                self.record("channel_opened", monotonic_ns=opened_ns, connection_id=channel.connection_id,
+                            profile=desired, observed_group=channel.group, policy_id=request["policy_id"],
+                            policy_version=request["policy_version"], channel_open_started_ns=started_ns,
+                            open_to_verified_tls_ms=(opened_ns - started_ns) / 1e6)
             ack = self.confirm_message(channel, request, "policy", deadline)
             return channel, ack, None
         except ChannelError as error:
@@ -279,7 +285,8 @@ class Helper:
         }
         self.record("message_attempt", **message)
         try:
-            channel.confirm(self.config.run_id, self.config.target_id, sequence, deadline)
+            channel.confirm(self.config.run_id, self.config.target_id, sequence, deadline,
+                            self.config.message_bytes)
         except ChannelError as error:
             self.record("ack_failure", **message, error_code=error.error["code"])
             raise
@@ -404,7 +411,8 @@ def serve_control(config, socket_path, events):
         server.server_bind()
         bound = True
         socket_path.chmod(0o600)
-        helper.record("helper_started", interval_ms=config.interval_ms, ack_timeout_ms=config.ack_timeout_ms)
+        helper.record("helper_started", interval_ms=config.interval_ms, ack_timeout_ms=config.ack_timeout_ms,
+                      message_bytes=config.message_bytes)
         server.server_activate()
         if config.interval_ms:
             traffic_thread = threading.Thread(target=helper.traffic_loop)
@@ -449,6 +457,8 @@ def main():
     parser.add_argument("--ack-timeout-ms", type=int, default=2000,
                         help="Scadenza di una risposta periodica.")
     parser.add_argument("--events", type=Path, help="Nuovo file JSONL per i tempi e gli esiti.")
+    parser.add_argument("--message-bytes", type=int, default=0,
+                        help="Lunghezza della riga applicativa, 0 per il formato breve.")
     config = parser.parse_args()
     if not identifier(config.run_id) or config.run_id in (".", ".."):
         parser.error("Identificativo di prova non valido.")
@@ -458,6 +468,8 @@ def main():
         parser.error("Intervallo atteso fra 50 e 60000 ms, oppure 0 per la modalità manuale.")
     if not 100 <= config.ack_timeout_ms <= 30000:
         parser.error("Scadenza ACK attesa fra 100 e 30000 ms.")
+    if config.message_bytes != 0 and not 256 <= config.message_bytes <= 1024:
+        parser.error("Lunghezza attesa fra 256 e 1024 byte, oppure 0 per il formato breve.")
     try:
         serve(config)
     except KeyboardInterrupt:

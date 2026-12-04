@@ -19,13 +19,15 @@ from pathlib import Path
 
 if __package__:
     from .check_mininet_tls import NODES, load_module, preflight_network, stop_owned, verify_checkout
+    from . import qsno_campaign
     from .qsno_tls import PROFILES
 else:
     from check_mininet_tls import NODES, load_module, preflight_network, stop_owned, verify_checkout
+    import qsno_campaign
     from qsno_tls import PROFILES
 
 
-LOGIC_COMMIT = "a6d742320cd04f985701d7ab0e58d167b3fe4c41"
+LOGIC_COMMIT = "5dbb7adeeac24df06e5075ff841814b5fec8b67f"
 SOURCE = Path(__file__).resolve().parent
 CAPABILITIES = ("CLASSIC", "HYBRID")
 NODE_LAUNCHER = """
@@ -96,46 +98,18 @@ def event(target, severity, policy_id):
                        "source": "qsno-scenario", "timestamp": datetime.now(timezone.utc).isoformat()})
 
 
-def verify_scenario(output, run_id, profile, process_events, block, send, probe, report):
-    paths = {target: output / (target + "-events.jsonl") for target in ("iot", "drone")}
-
-    def drive(target, events):
-        return process_events(events, run_id, target, CAPABILITIES, CAPABILITIES,
-                              block, send, battery=25, network=profile)
-
-    def verify_decision(result, target, expected_profile, action):
-        report["decisions"].append(result)
-        if (result.get("target_id"), result.get("sdn"), result.get("sdn_action"),
-            result.get("outcome")) != (target, "RULE_VERIFIED", action, expected_profile + "_ACTIVE"):
-            raise RuntimeError("Decisione non confermata: " + json.dumps(result))
-
-    drone_start, = drive("drone", [event("drone", "low", "drone-start")])
-    verify_decision(drone_start, "drone", "CLASSIC", "unblock")
-
-    def iot_events():
-        yield event("iot", "low", "iot-start")
-        next_event = event("iot", "high", "iot-alarm")
-        report["alarm_injected_ns"] = time.monotonic_ns()
-        yield next_event
-
-    iot = drive("iot", iot_events())
-    iot_start = next(iot)
-    verify_decision(iot_start, "iot", "CLASSIC", "unblock")
-    iot_before = wait_for_acks(paths["iot"], "CLASSIC", 3)
-    drone_before = wait_for_acks(paths["drone"], "CLASSIC", 3)
-
-    alarm = next(iot)
-    verify_decision(alarm, "iot", "HYBRID", "block")
-    iot_after = wait_for_acks(paths["iot"], "HYBRID", 3, report["alarm_injected_ns"])
+def verify_iot_switch(path, alarm, injected_ns, baseline_count):
+    received_ns = alarm["event_received_monotonic_ns"]
+    iot_after = wait_for_acks(path, "HYBRID", 3, received_ns)
     first = iot_after[0]
-    transitions = [entry for entry in read_events(paths["iot"]) if entry["event"] == "profile_switch"]
-    classic_acks = [entry for entry in read_events(paths["iot"])
+    events = read_events(path)
+    transitions = [entry for entry in events if entry["event"] == "profile_switch"]
+    classic_acks = [entry for entry in events
                     if entry["event"] == "ack" and entry["profile"] == "CLASSIC"]
     last_classic = classic_acks[-1]
     if (len(transitions) != 1
         or first["source"] != "policy"
-        or first["policy_id"] != alarm["policy_id"]
-        or first["policy_version"] != alarm["policy_version"]
+        or any(first[key] != alarm[key] for key in ("run_id", "target_id", "policy_id", "policy_version"))
         or first["observed_group"] != PROFILES["hybrid"]["group"]
         or last_classic["observed_group"] != PROFILES["classic"]["group"]
         or first["connection_id"] == last_classic["connection_id"]
@@ -145,17 +119,90 @@ def verify_scenario(output, run_id, profile, process_events, block, send, probe,
         or transitions[0]["monotonic_ns"] != first["monotonic_ns"]
         or any(ack["connection_id"] != first["connection_id"] for ack in iot_after)):
         raise RuntimeError("I log dell'IoT non confermano un cambio di profilo con continuità di sequenza.")
-    report["iot"] = {"classic_acks_before_alarm": len(iot_before),
-                     "hybrid_acks_after_alarm": len(iot_after),
-                     "last_classic_ack": last_classic, "first_hybrid_ack": first,
-                     "ack_gap_ms": (first["monotonic_ns"] - last_classic["monotonic_ns"]) / 1e6,
-                     "injection_to_ack_ms": (first["monotonic_ns"] - report["alarm_injected_ns"]) / 1e6}
+    return {"classic_acks_before_alarm": baseline_count,
+            "hybrid_acks_after_alarm": len(iot_after),
+            "last_classic_ack": last_classic, "first_hybrid_ack": first,
+            "event_received_monotonic_ns": received_ns,
+            "event_to_first_hybrid_ack_ms": (first["monotonic_ns"] - received_ns) / 1e6,
+            "ack_gap_ms": (first["monotonic_ns"] - last_classic["monotonic_ns"]) / 1e6,
+            "injection_to_ack_ms": (first["monotonic_ns"] - injected_ns) / 1e6}
+
+
+def verify_blocked_iot(alarm, call, failures):
+    requests = [r for r in failures if r["target_id"] == "iot"
+                and r["state"]["policy_id"] == alarm["policy_id"]
+                and r["state"]["policy_version"] == alarm["policy_version"]]
+    if len(requests) != 1 or requests[0]["error"]["code"] != "connection_failed":
+        raise RuntimeError("L'helper non ha confermato il guasto di connessione atteso.")
+
+    snapshot = call({"schema_version": 1, "message_type": "request", "action": "get_status",
+                     "run_id": alarm["run_id"], "target_id": "iot", "request_id": uuid.uuid4().hex})
+    state = snapshot["state"]
+    if (snapshot.get("ok") is not True or state.get("status") != "BLOCKED"
+            or state.get("desired_profile") != "HYBRID"
+            or state.get("policy_id") != alarm["policy_id"]
+            or state.get("policy_version") != alarm["policy_version"]
+            or any(state.get(field) is not None
+                   for field in ("observed_profile", "observed_group", "connection_id"))
+            or state.get("certificate_ok") is not False
+            or state.get("application_ack") is not False):
+        raise RuntimeError("Lo stato dell'IoT non conferma che il traffico sia fermo.")
+    return state
+
+
+def verify_scenario(output, run_id, profile, process_events, block, send, call, probe, report):
+    paths = {target: output / (target + "-events.jsonl") for target in ("iot", "drone")}
+
+    def drive(target, events):
+        return process_events(events, run_id, target, CAPABILITIES, CAPABILITIES,
+                              block, send, battery=25, network=profile)
+
+    def verify_decision(result, target, expected_outcome, action):
+        report["decisions"].append(result)
+        if (result.get("target_id"), result.get("sdn"), result.get("sdn_action"),
+            result.get("outcome")) != (target, "RULE_VERIFIED", action, expected_outcome):
+            raise RuntimeError("Decisione non confermata: " + json.dumps(result))
+
+    drone_start, = drive("drone", [event("drone", "low", "drone-start")])
+    verify_decision(drone_start, "drone", "CLASSIC_ACTIVE", "unblock")
+
+    def iot_events():
+        yield event("iot", "low", "iot-start")
+        next_event = event("iot", "high", "iot-alarm")
+        report["alarm_injected_ns"] = time.monotonic_ns()
+        yield next_event
+
+    iot = drive("iot", iot_events())
+    iot_start = next(iot)
+    verify_decision(iot_start, "iot", "CLASSIC_ACTIVE", "unblock")
+    iot_before = wait_for_acks(paths["iot"], "CLASSIC", 3)
+    drone_before = wait_for_acks(paths["drone"], "CLASSIC", 3)
+
+    alarm = next(iot)
+    hybrid_unavailable = report["scenario"] == "hybrid-unavailable"
+    verify_decision(alarm, "iot", "BLOCKED" if hybrid_unavailable else "HYBRID_ACTIVE", "block")
+    received_ns = alarm.get("event_received_monotonic_ns")
+    if (alarm.get("event_status") != "PROCESSED" or alarm.get("severity") != "high"
+            or alarm.get("run_id") != run_id or type(received_ns) is not int
+            or received_ns < report["alarm_injected_ns"]):
+        raise RuntimeError("L'allarme elaborato non contiene un timestamp monotono valido.")
+
+    if hybrid_unavailable:
+        state = verify_blocked_iot(alarm, call, report["helper_failures"])
+        blocked_ns = time.monotonic_ns()
+        report["iot"] = {"classic_acks_before_alarm": len(iot_before),
+                         "event_received_monotonic_ns": received_ns,
+                         "first_hybrid_ack": None, "event_to_first_hybrid_ack_ms": None,
+                         "final_state": state, "blocked_observed_ns": blocked_ns}
+    else:
+        report["iot"] = verify_iot_switch(paths["iot"], alarm, report["alarm_injected_ns"],
+                                          len(iot_before))
 
     if probe is not None:
         report["iot_classic_probe"] = probe()
         if not report["iot_classic_probe"]["verified"]:
             raise RuntimeError("Il nuovo tentativo TCP classico dell'IoT non risulta bloccato.")
-    # Observe the drone after the first hybrid ACK and the optional blocked-port check.
+    # Observe the drone after the IoT outcome and the optional blocked-port check.
     drone_after = wait_for_acks(paths["drone"], "CLASSIC", 2, time.monotonic_ns())
     drone_id = drone_before[0]["connection_id"]
     if (len({ack["connection_id"] for ack in drone_before + drone_after}) != 1
@@ -164,6 +211,13 @@ def verify_scenario(output, run_id, profile, process_events, block, send, probe,
             or drone_after[0]["sequence"] <= drone_before[-1]["sequence"]):
         raise RuntimeError("Il drone non ha continuato sulla stessa connessione.")
     report["drone"] = {"connection_id": drone_id, "before": drone_before[-1], "after": drone_after[0]}
+    if hybrid_unavailable:
+        events = read_events(paths["iot"])
+        if any(entry["event"] == "profile_switch" or
+               (entry["event"] == "ack" and
+                (entry["profile"] == "HYBRID" or entry["monotonic_ns"] >= blocked_ns))
+               for entry in events):
+            raise RuntimeError("L'IoT ha ricevuto ACK incompatibili con il blocco atteso.")
 
 
 def launch(args, log, node=None):
@@ -198,6 +252,11 @@ def stop_node_helper(pid_path, token):
         wait_until(lambda: True if not owned() else None, f"arresto helper {pid}", 2)
 
 
+def inline_python(source):
+    # Keep a single shell input line so Mininet does not return continuation prompts.
+    return [sys.executable, "-B", "-c", f"exec({source!r})"]
+
+
 def start_helper(node, argv, socket_path, log, stack):
     if node is None:
         stack.callback(stop_owned, launch(argv, log))
@@ -206,7 +265,7 @@ def start_helper(node, argv, socket_path, log, stack):
     # versions whose mnexec -g rejects underscores in CPULimitedHost names.
     pid_file = log.with_suffix(".pid")
     stack.callback(stop_node_helper, pid_file, str(socket_path))
-    command = [sys.executable, "-B", "-c", NODE_LAUNCHER, str(log), str(pid_file), *argv]
+    command = [*inline_python(NODE_LAUNCHER), str(log), str(pid_file), *argv]
     result = node.cmd(shlex.join(command))
     if not pid_file.is_file():
         raise RuntimeError("Avvio helper fallito in {}: {}".format(node.name, result.strip()))
@@ -233,18 +292,30 @@ def run_components(args, output, binary, risk_events, helper_status, report, sta
     for name, profile in PROFILES.items():
         log = output / (name + "-server.log")
         port = profile["port"] if network is not None else 0
+        if name == "hybrid" and args.scenario == "hybrid-unavailable":
+            if network is None:
+                # Reserve the chosen loopback port without listening on it.
+                reserved = stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_STREAM))
+                reserved.bind((host, 0))
+                port = reserved.getsockname()[1]
+            ports[name] = port
+            continue
         node = network.get("h_server") if network is not None else None
         argv = [str(binary), "serve", profile["group"], host, str(port), str(args.cert), str(args.key)]
         stack.callback(stop_owned, launch(argv, log, node))
         ports[name] = wait_until(lambda: server_port(log), "avvio del server " + name)
 
-    for target in ("iot", "drone"):
+    targets = (args.target,) if args.strategy else ("iot", "drone")
+    for target in targets:
         path = directory / (target + ".sock")
         node = network.get("h_" + target) if network is not None else None
         argv = [sys.executable, "-B", str(SOURCE / "qsno_helper.py"), str(path),
                 "--run-id", run_id, "--target-id", target, "--host", host, "--server-name", args.server_name,
                 "--tls-worker", str(binary), "--ca", str(args.ca), "--classic-port", str(ports["classic"]),
                 "--hybrid-port", str(ports["hybrid"]), "--events", str(output / (target + "-events.jsonl"))]
+        if args.strategy:
+            argv += ["--message-bytes", str(qsno_campaign.MESSAGE_BYTES),
+                     "--interval-ms", str(qsno_campaign.INTERVAL_MS)]
         helper_log = output / (target + "-helper.log")
         start_helper(node, argv, path, helper_log, stack)
         wait_until(lambda: True if path.is_socket() and "In ascolto:" in
@@ -252,8 +323,12 @@ def run_components(args, output, binary, risk_events, helper_status, report, sta
 
     def call(request):
         if network is not None:
-            return helper_status.exchange_helper(request)
-        return exchange(directory, request)
+            response = helper_status.exchange_helper(request)
+        else:
+            response = exchange(directory, request)
+        if request["action"] == "set_profile" and response.get("ok") is False:
+            report["helper_failures"].append(response)
+        return response
 
     def send(command):
         return helper_status.apply_profile(command, call)
@@ -274,36 +349,48 @@ def run_components(args, output, binary, risk_events, helper_status, report, sta
 
     def probe():
         before = packet_count()
-        argv = ["timeout", "4s", sys.executable, "-B", "-c", TCP_PROBE]
+        argv = ["timeout", "4s", *inline_python(TCP_PROBE)]
         result = network.get("h_iot").cmd(shlex.join(argv)).strip()
         after = packet_count()
         return {"result": result, "drop_packets_before": before, "drop_packets_after": after,
                 "verified": result == "QSNO_TIMEOUT" and after > before}
 
-    verify_scenario(output, run_id, args.profile, risk_events.process_events, block, send,
-                    probe if network is not None else None, report)
+    if args.strategy:
+        qsno_campaign.run_cell(args, run_id, risk_events.process_events, event, block, send, read_events, report)
+    else:
+        verify_scenario(output, run_id, args.profile, risk_events.process_events, block, send, call,
+                        probe if network is not None else None, report)
 
 
 def run(args):
-    for name in ("logic_repo", "network_repo", "openssl_dir", "ca", "cert", "key", "output"):
+    for name in ("project_repo", "logic_repo", "network_repo", "openssl_dir", "ca", "cert", "key", "output"):
         path = getattr(args, name)
         if path is not None:
             setattr(args, name, path.expanduser().resolve())
-    verify_checkout(args.logic_repo, LOGIC_COMMIT)
+    integrated = args.project_repo is not None
+    if integrated:
+        if args.project_repo != SOURCE.parent:
+            raise RuntimeError("Esegui il runner dalla copia indicata con --project-repo.")
+        args.logic_repo = args.network_repo = args.project_repo
+    logic_commit = verify_checkout(args.logic_repo, LOGIC_COMMIT, allow_descendant=integrated)
     real = args.mode == "mininet"
-    network_commit = preflight_network(args.network_repo, args.output) if real else None
+    network_commit = preflight_network(args.network_repo, args.output, allow_descendant=integrated) if real else None
     for path in (args.ca, args.cert, args.key, args.openssl_dir / "bin/openssl"):
         if not path.is_file():
             raise RuntimeError("File richiesto assente: " + str(path))
     args.output.mkdir(parents=True, mode=0o700)
     binary = args.output / "tls-stream"
-    report = {"mode": args.mode, "sdn": "ryu_openflow" if real else "simulated",
+    report = {"mode": args.mode, "scenario": args.scenario, "sdn": "ryu_openflow" if real else "simulated",
               "network_commit": network_commit, "network_profile": args.profile if real else None,
-              "logic_commit": LOGIC_COMMIT, "decisions": [], "status": "failed"}
+              "logic_commit": logic_commit, "decisions": [], "helper_failures": [], "status": "failed"}
+    if integrated:
+        report["project_commit"] = logic_commit
+    if args.strategy:
+        report.update(strategy=args.strategy, target_id=args.target)
 
     try:
         sources = ("check_qsno_transition.py", "check_mininet_tls.py", "qsno_helper.py",
-                   "tls_channel.py", "tls_stream_demo.c", "qsno_tls.py")
+                   "tls_channel.py", "tls_stream_demo.c", "qsno_tls.py", "qsno_campaign.py")
         report["source_sha256"] = {
             name: hashlib.sha256((SOURCE / name).read_bytes()).hexdigest() for name in sources
         }
@@ -355,7 +442,15 @@ def run(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=("loopback", "mininet"), required=True)
-    parser.add_argument("--logic-repo", type=Path, required=True)
+    parser.add_argument("--scenario", choices=("transition", "hybrid-unavailable"), default="transition")
+    parser.add_argument("--strategy", choices=qsno_campaign.STRATEGIES)
+    parser.add_argument("--target", choices=qsno_campaign.TARGETS, default="iot")
+    parser.add_argument("--matrix", action="store_true", help="Esegue tutte le combinazioni della campagna.")
+    parser.add_argument("--repeats", type=int, default=1, help="Ripetizioni per combinazione della matrice.")
+    parser.add_argument("--seed", type=int, default=20261204, help="Seed per l'ordine della matrice.")
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--project-repo", type=Path, help="Copia Git integrata con rete, logica e crittografia.")
+    source.add_argument("--logic-repo", type=Path, help="Copia separata della logica per i collaudi precedenti.")
     parser.add_argument("--network-repo", type=Path)
     parser.add_argument("--openssl-dir", type=Path, required=True)
     parser.add_argument("--ca", type=Path, required=True)
@@ -365,9 +460,19 @@ def main():
     parser.add_argument("--server-name", default="qsno-server")
     parser.add_argument("--profile", choices=("nominal", "degraded"), default="nominal")
     args = parser.parse_args()
-    if args.mode == "mininet" and args.network_repo is None:
-        parser.error("--network-repo è obbligatorio per Mininet.")
+    if args.project_repo is not None and args.network_repo is not None:
+        parser.error("--project-repo include già la rete.")
+    if args.mode == "mininet" and args.project_repo is None and args.network_repo is None:
+        parser.error("Mininet richiede --project-repo oppure --logic-repo e --network-repo.")
+    if args.matrix and args.strategy:
+        parser.error("--matrix include tutte le strategie.")
+    if (args.matrix or args.strategy) and args.scenario != "transition":
+        parser.error("La campagna richiede entrambi i servizi TLS disponibili.")
+    if args.repeats < 1:
+        parser.error("Sono richieste almeno una ripetizione per combinazione.")
     try:
+        if args.matrix:
+            return qsno_campaign.run_matrix(args, Path(__file__).resolve())
         return run(args)
     except (Exception, KeyboardInterrupt) as error:
         print("Avvio rifiutato: {}".format(error), file=sys.stderr)
