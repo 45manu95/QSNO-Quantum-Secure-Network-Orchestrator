@@ -1,0 +1,1 @@
+Switch, interfacce, porte del controller e socket delle prove verificati.

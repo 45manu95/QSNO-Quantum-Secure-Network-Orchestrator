@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Tre scenari QSNO registrati su Mininet, con topologia 3D e spiegazioni passo per passo.">
+    <meta name="theme-color" content="#0b151e">
+    <title>QSNO · Scenari di rete</title>
+  </head>
+  <body>
+    <header class="masthead">
+      <div class="page masthead-inner">
+        <div class="identity">
+          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <div><strong>QSNO</strong><span>Quantum Secure Network Orchestrator</span></div>
+        </div>
+        <span class="origin" id="origin"><i aria-hidden="true"></i> <span id="origin-label">Registrazione Mininet</span></span>
+      </div>
+    </header>
+
+    <main class="page">
+      <section class="intro" aria-labelledby="page-title">
+        <div>
+          <h1 id="page-title">Scenari di rete</h1>
+          <p>Segui le decisioni di QSNO e osserva che cosa cambia nelle connessioni.</p>
+        </div>
+        <p class="network-info" id="network-info"></p>
+      </section>
+      <nav class="scenarios" id="scenarios" aria-label="Scegli lo scenario"></nav>
+
+      <div class="workspace" id="workspace">
+        <section class="panel topology" aria-labelledby="topology-title">
+          <div class="panel-head">
+            <div>
+              <h2 id="topology-title">Topologia di rete</h2>
+              <p>Seleziona un nodo per ispezionarlo.</p>
+            </div>
+            <div class="view-actions">
+              <div class="segmented" role="group" aria-label="Vista della topologia">
+                <button type="button" id="view-3d" aria-pressed="true">3D</button>
+                <button type="button" id="view-2d" aria-pressed="false">Schema</button>
+              </div>
+              <button type="button" id="reset-camera" class="quiet" title="Ripristina vista">Ripristina vista</button>
+            </div>
+          </div>
+          <div class="stage" id="stage" aria-label="Mappa della rete">
+            <div id="canvas-host" class="canvas-host"></div>
+            <div id="flat-map" class="flat-map" hidden aria-hidden="true"></div>
+            <div id="node-labels" class="node-labels"></div>
+            <p class="view-note" id="view-note"></p>
+          </div>
+          <ul class="legend" aria-label="Legenda">
+            <li><i class="swatch classic"></i> Classico</li>
+            <li><i class="swatch hybrid"></i> Ibrido</li>
+            <li><i class="swatch blocked"></i> Blocco</li>
+            <li><i class="swatch control"></i> Controllo</li>
+          </ul>
+        </section>
+
+        <aside class="panel inspector" id="recording-inspector" aria-labelledby="observation-title">
+          <div class="observation" aria-live="polite">
+            <p class="eyebrow" id="step-category">STATO INIZIALE</p>
+            <h2 id="observation-title"></h2>
+            <p id="observation-text"></p>
+            <p class="proof" id="observation-proof"></p>
+          </div>
+          <section class="clients" aria-labelledby="clients-title">
+            <h3 id="clients-title">Stato dei client</h3>
+            <div id="client-states" class="client-states"></div>
+          </section>
+          <section class="node-detail" aria-labelledby="node-title">
+            <div class="node-header">
+              <h3 id="node-title"></h3>
+              <span id="node-role"></span>
+            </div>
+            <p id="node-description"></p>
+          </section>
+        </aside>
+        <aside class="panel simulation" id="simulation" aria-labelledby="simulation-title" hidden>
+          <div class="panel-head">
+            <div>
+              <h2 id="simulation-title">Prova libera</h2>
+              <p>Scegli le condizioni e verifica la decisione di QSNO.</p>
+            </div>
+          </div>
+          <form id="preview-form" class="preview-form">
+            <div class="preview-grid">
+              <label>Dispositivo
+                <select id="preview-target">
+                  <option value="iot">Sensore IoT</option>
+                  <option value="drone">Drone</option>
+                </select>
+              </label>
+              <label>Rete dichiarata
+                <select id="preview-network">
+                  <option value="nominal">Nominale</option>
+                  <option value="degraded">Degradata</option>
+                </select>
+              </label>
+              <label>Evento di rischio
+                <select id="preview-event">
+                  <option value="low">Rischio basso</option>
+                  <option value="high">Allarme alto</option>
+                </select>
+              </label>
+              <label>Requisito di sicurezza
+                <select id="preview-minimum">
+                  <option value="CLASSIC">Classico ammesso</option>
+                  <option value="HYBRID">Ibrido obbligatorio</option>
+                </select>
+              </label>
+            </div>
+            <div class="battery-control">
+              <label for="preview-battery">Batteria simulata</label>
+              <output id="battery-value" for="preview-battery">25%</output>
+              <input id="preview-battery" type="range" min="0" max="100" step="1" value="25">
+            </div>
+            <details class="preview-advanced">
+              <summary>Capacità e disponibilità del servizio</summary>
+              <label><input id="preview-capability" type="checkbox" checked> Il dispositivo supporta l’ibrido</label>
+              <label><input id="preview-service" type="checkbox" checked> Il servizio ibrido è disponibile</label>
+            </details>
+            <div class="preview-actions">
+              <button type="submit" class="primary" id="preview-submit">Prova i parametri</button>
+              <button type="button" class="quiet" id="preview-clear-alarm">Azzera allarme</button>
+              <button type="button" class="quiet" id="preview-reset">Ricomincia</button>
+            </div>
+          </form>
+          <section class="prediction" aria-live="polite">
+            <div class="prediction-heading">
+              <h3 id="prediction-title">Esito previsto</h3>
+              <span class="alarm-state" id="preview-alarm"></span>
+            </div>
+            <p id="prediction-reason"></p>
+            <p class="prediction-evidence" id="prediction-evidence"></p>
+          </section>
+          <p class="preview-node" id="preview-node"></p>
+        </aside>
+      </div>
+
+      <section class="panel playback" id="playback" aria-labelledby="playback-title">
+        <div class="panel-head playback-head">
+          <div>
+            <h2 id="playback-title">Sequenza della prova</h2>
+            <p>Tempi originali dei log. Puoi rallentare la riproduzione per seguire i passaggi.</p>
+          </div>
+          <output id="clock" aria-label="Tempo dal primo evento"></output>
+        </div>
+        <div class="scrubber">
+          <input type="range" id="position" min="0" value="0" step="1" aria-label="Posizione nella sequenza">
+        </div>
+        <div class="playback-controls">
+          <button type="button" id="play" class="primary">Riproduci</button>
+          <button type="button" id="previous" class="quiet">Indietro</button>
+          <button type="button" id="next" class="quiet">Avanti</button>
+          <button type="button" id="restart" class="quiet">Ricomincia</button>
+          <label class="speed">Velocità
+            <select id="speed">
+              <option value="0.5">0,5×</option>
+              <option value="1" selected>1×</option>
+              <option value="2">2×</option>
+            </select>
+          </label>
+        </div>
+        <ol class="steps" id="steps" aria-label="Passaggi della prova"></ol>
+      </section>
+
+      <details class="panel evidence" id="recording-evidence">
+        <summary>Dettagli della prova</summary>
+        <div class="evidence-body">
+          <dl id="evidence-fields"></dl>
+          <a id="download" class="quiet" download>Scarica il rapporto originale</a>
+        </div>
+      </details>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

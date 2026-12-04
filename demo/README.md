@@ -1,0 +1,45 @@
+# Demo interattiva QSNO
+
+La demo nel browser presenta tre prove registrate su Mininet e una prova libera che usa il motore della policy Python. Nel replay, la sequenza è guidata dai log. Nella prova libera il professore può scegliere i parametri e leggere la decisione prevista.
+
+## Preparare la demo
+
+Dalla radice del progetto, installare le dipendenze fissate nel file di lock e costruire la pagina.
+
+```bash
+npm --prefix demo ci
+npm --prefix demo run build
+```
+
+La build include grafica, replay e rapporti originali. Serve un browser con WebGL 2 per la vista 3D. La modalità **Schema** mantiene controlli, dettagli e spiegazioni.
+
+## Aprire la demo completa
+
+Dalla radice della copia integrata del repository, avviare il servizio locale.
+
+```bash
+python3 -B demo/serve.py
+```
+
+Aprire l'indirizzo stampato dal server, normalmente `http://127.0.0.1:4174/`. Se rete e crittografia sono ancora in copie separate, indicare la copia Git della logica con `--logic-repo PERCORSO`. La pagina e la prova libera funzionano in locale dopo la build, senza collegamento alla VM.
+
+## Preparare la copia offline per l'esame
+
+Dalla copia integrata, subito dopo aver costruito la pagina, esportare un nuovo archivio.
+
+```bash
+python3 -B demo/package_offline.py --output demo/release/QSNO-Demo-Offline.zip
+```
+
+L'archivio include la pagina compilata, i rapporti dei tre scenari e i moduli originali della policy. Una volta estratto, aprire `Avvia-su-Mac.command` oppure `Avvia-su-Windows.cmd`. Serve Python 3.8 o successivo. Il comando di avvio sceglie una porta locale e apre il browser. La cartella `release/` è riservata ai file esportati.
+
+## Usarla durante l'esame
+
+- **Allarme sul sensore.** Selezionare **Allarme**, **Blocco classico** e **Prima risposta** per seguire il passaggio a `X25519MLKEM768`. **Continuità** mostra una risposta successiva del drone sulla stessa connessione.
+- **Batteria del drone.** Aprire **In attesa** per vedere il drone che rimane ibrido dopo il primo campione. **Secondo campione** riporta l'intervallo osservato e **Prima risposta** mostra il canale classico verificato.
+- **Ibrido indisponibile.** Aprire **Sensore bloccato**. Il drone continua a comunicare. In **Dettagli della prova** si può scaricare il rapporto originale.
+- **Prova libera.** Con rete nominale, batteria al 25% e classico ammesso, provare rischio basso e poi allarme alto. Selezionare di nuovo rischio basso per vedere che l'allarme resta attivo. **Azzera allarme** lo rimuove per il dispositivo selezionato. **Ricomincia** ripristina i parametri e cancella gli allarmi della prova libera.
+
+**Registrazione Mininet** indica eventi osservati sulla VM. L'orologio mostra gli istanti dei log, mentre il ritmo della riproduzione rende visibili i passaggi ravvicinati. **Simulazione della policy** indica il profilo richiesto e l'esito previsto in base ai parametri dichiarati. Il comportamento nel tempo, inclusa l'attesa della seconda lettura di batteria, è visibile nel replay registrato.
+
+La prima verifica è stata eseguita in Chrome sul Mac, anche con schermo stretto, movimento ridotto e WebGL indisponibile. La prova in aula e la verifica su Windows fanno parte del collaudo di consegna. [Specifica e criteri di verifica](../docs/INTERFACCIA_E_SCENARI_QSNO.md).

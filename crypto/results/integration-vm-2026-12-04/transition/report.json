@@ -1,0 +1,166 @@
+{
+  "mode": "mininet",
+  "scenario": "transition",
+  "sdn": "ryu_openflow",
+  "network_commit": "1ecaa50fc82761cf582fcb4a984ab4b26fee12cc",
+  "network_profile": "nominal",
+  "logic_commit": "1ecaa50fc82761cf582fcb4a984ab4b26fee12cc",
+  "decisions": [
+    {
+      "run_id": "switch-a90q52p6",
+      "target_id": "drone",
+      "event_id": "drone-start",
+      "event_status": "PROCESSED",
+      "severity": "low",
+      "event_received_monotonic_ns": 7786573383866,
+      "event_to_decision_ms": 0.140867,
+      "event_to_sdn_verified_ms": 10.223349,
+      "alarm_active": false,
+      "reason": "low_battery",
+      "policy_id": "drone-start",
+      "policy_version": 1,
+      "desired_profile": "CLASSIC",
+      "helper_requested": true,
+      "outcome": "CLASSIC_ACTIVE",
+      "sdn_action": "unblock",
+      "sdn": "RULE_VERIFIED",
+      "helper": {
+        "outcome": "CLASSIC_ACTIVE",
+        "connection_id": "6e02922164a8449a8dd2908f2348c7eb",
+        "source": "set_profile"
+      }
+    },
+    {
+      "run_id": "switch-a90q52p6",
+      "target_id": "iot",
+      "event_id": "iot-start",
+      "event_status": "PROCESSED",
+      "severity": "low",
+      "event_received_monotonic_ns": 7786707547466,
+      "event_to_decision_ms": 0.066727,
+      "event_to_sdn_verified_ms": 12.416633,
+      "alarm_active": false,
+      "reason": "low_battery",
+      "policy_id": "iot-start",
+      "policy_version": 1,
+      "desired_profile": "CLASSIC",
+      "helper_requested": true,
+      "outcome": "CLASSIC_ACTIVE",
+      "sdn_action": "unblock",
+      "sdn": "RULE_VERIFIED",
+      "helper": {
+        "outcome": "CLASSIC_ACTIVE",
+        "connection_id": "3d98f38f72b044d4a9ea2601cbece6ba",
+        "source": "set_profile"
+      }
+    },
+    {
+      "run_id": "switch-a90q52p6",
+      "target_id": "iot",
+      "event_id": "iot-alarm",
+      "event_status": "PROCESSED",
+      "severity": "high",
+      "event_received_monotonic_ns": 7787760055135,
+      "event_to_decision_ms": 0.062448,
+      "event_to_sdn_verified_ms": 39.034936,
+      "alarm_active": true,
+      "reason": "high_risk",
+      "policy_id": "iot-alarm",
+      "policy_version": 2,
+      "desired_profile": "HYBRID",
+      "helper_requested": true,
+      "outcome": "HYBRID_ACTIVE",
+      "sdn_action": "block",
+      "sdn": "RULE_VERIFIED",
+      "helper": {
+        "outcome": "HYBRID_ACTIVE",
+        "connection_id": "7b349459a21441b49f70488f01ee246f",
+        "source": "set_profile"
+      }
+    }
+  ],
+  "helper_failures": [],
+  "status": "complete",
+  "project_commit": "1ecaa50fc82761cf582fcb4a984ab4b26fee12cc",
+  "source_sha256": {
+    "check_qsno_transition.py": "b260de2ef34ccff894a61bec4e1ed23b05f7362d490f228f04fa00949857c551",
+    "check_mininet_tls.py": "92340375dca3f4e6cd80bd9e19d8372dc5d68214352c0064fe0109c824ff86be",
+    "qsno_helper.py": "3c614e6aad73d2114be547ca56e43d88bb1cfe3f314fe8fb8b9962afc3682988",
+    "tls_channel.py": "7fbf935324da35d547696d6ecc8a91eabbd49b881419110267baa89f00a3403d",
+    "tls_stream_demo.c": "8fd37e03ef113c521740f1f917f6aeca494e3c67e2cb79025cff55917b8fb79c",
+    "qsno_tls.py": "94b83b9128718bac7f6b2b5c5129c5356a29384036ffc0e85d3aa6cae213f280",
+    "qsno_campaign.py": "14eb09ac1b4921c5533846ea69b251c060f791d7f85b836a8152b433662d9019"
+  },
+  "openssl": "OpenSSL 3.5.9 29 Sep 2026 (Library: OpenSSL 3.5.9 29 Sep 2026)",
+  "run_id": "switch-a90q52p6",
+  "alarm_injected_ns": 7787760053423,
+  "iot": {
+    "classic_acks_before_alarm": 3,
+    "hybrid_acks_after_alarm": 3,
+    "last_classic_ack": {
+      "event": "ack",
+      "run_id": "switch-a90q52p6",
+      "target_id": "iot",
+      "profile": "CLASSIC",
+      "observed_group": "X25519",
+      "connection_id": "3d98f38f72b044d4a9ea2601cbece6ba",
+      "policy_id": "iot-start",
+      "policy_version": 1,
+      "sequence": 3,
+      "source": "periodic",
+      "monotonic_ns": 7787361692038
+    },
+    "first_hybrid_ack": {
+      "event": "ack",
+      "run_id": "switch-a90q52p6",
+      "target_id": "iot",
+      "profile": "HYBRID",
+      "observed_group": "X25519MLKEM768",
+      "connection_id": "7b349459a21441b49f70488f01ee246f",
+      "policy_id": "iot-alarm",
+      "policy_version": 2,
+      "sequence": 4,
+      "source": "policy",
+      "monotonic_ns": 7787930438898
+    },
+    "event_received_monotonic_ns": 7787760055135,
+    "event_to_first_hybrid_ack_ms": 170.383763,
+    "ack_gap_ms": 568.74686,
+    "injection_to_ack_ms": 170.385475
+  },
+  "iot_classic_probe": {
+    "result": "QSNO_TIMEOUT",
+    "drop_packets_before": 3,
+    "drop_packets_after": 7,
+    "verified": true
+  },
+  "drone": {
+    "connection_id": "6e02922164a8449a8dd2908f2348c7eb",
+    "before": {
+      "event": "ack",
+      "run_id": "switch-a90q52p6",
+      "target_id": "drone",
+      "profile": "CLASSIC",
+      "observed_group": "X25519",
+      "connection_id": "6e02922164a8449a8dd2908f2348c7eb",
+      "policy_id": "drone-start",
+      "policy_version": 1,
+      "sequence": 3,
+      "source": "periodic",
+      "monotonic_ns": 7787722528783
+    },
+    "after": {
+      "event": "ack",
+      "run_id": "switch-a90q52p6",
+      "target_id": "drone",
+      "profile": "CLASSIC",
+      "observed_group": "X25519",
+      "connection_id": "6e02922164a8449a8dd2908f2348c7eb",
+      "policy_id": "drone-start",
+      "policy_version": 1,
+      "sequence": 8,
+      "source": "periodic",
+      "monotonic_ns": 7790257174987
+    }
+  }
+}

@@ -1,23 +1,23 @@
 # QSNO — Piano di completamento per l'esame di gennaio 2027
 
 **Autori:** Manuel Ganino e Roberto Di Bella  
-**Piano iniziale:** 13 novembre 2026. **Revisione operativa:** 28 novembre 2026.
+**Piano iniziale:** 13 novembre 2026. **Revisione operativa:** 4 dicembre 2026.
 
 **Consegna interna completa:** domenica 10 gennaio 2027  
 **Disponibilità concordata:** 8 ore a settimana per persona  
-**Traguardi:** prima prova reale dell'helper entro il 6 dicembre, demo integrata entro il 13 dicembre, campagna e chiusura delle funzionalità entro il 20 dicembre.
+**Traguardi:** tre scenari funzionanti su Mininet entro il 13 dicembre, interfaccia 3D con prova libera entro il 20 dicembre, relazione e materiali d'esame nelle settimane successive.
 
-## 0. Da dove ripartiamo il 28 novembre
+## 0. Stato verificato al 4 dicembre
 
-La prossima prova deve mostrare un IoT che invia messaggi numerati sul classico. Dopo un allarme simulato, QSNO decide l'ibrido, verifica il blocco selettivo sullo switch e comanda all'helper di aprire la nuova connessione. Il server risponde a un messaggio su quella connessione e l'helper conferma l'esito. Il drone continua a trasmettere mentre l'IoT si riconnette.
+Una copia unica di prova con rete, logica e crittografia ha superato 22 test automatici e i tre scenari completi su Mininet. I casi verificati sono il cambio all'ibrido dell'IoT dopo un allarme, il ritorno al classico del drone dopo due campioni di batteria bassa e il blocco dell'IoT con il servizio ibrido spento. La copia di prova è disponibile nel laboratorio e deve ancora entrare nel ramo condiviso `develop`. [Rapporti della copia integrata](../crypto/results/scenarios-vm-2026-12-04/verification.json).
 
 | Evidenza disponibile | Responsabile | Riferimento GitHub |
 |---|---|---|
 | Topologia, quote CPU, profili nominale e degradato, regola selettiva per client | Roberto (A) | [SDN a `e8a2dd3`](https://github.com/45manu95/QSNO-Quantum-Secure-Network-Orchestrator/tree/e8a2dd3fc7c5baa3e1c084a068064e592761f706) |
-| Policy, eventi e telemetria, chiamante dell'helper, prove SDN sulla VM e misure pilota documentate | Roberto (A) | [Logica a `a6d7423`](https://github.com/45manu95/QSNO-Quantum-Secure-Network-Orchestrator/tree/a6d742320cd04f985701d7ab0e58d167b3fe4c41) |
+| Policy, eventi e telemetria, chiamante dell'helper, prove SDN sulla VM e timestamp di ricezione dell'allarme | Roberto (A) | [Logica a `5dbb7ad`](https://github.com/45manu95/QSNO-Quantum-Secure-Network-Orchestrator/tree/5dbb7adeeac24df06e5075ff841814b5fec8b67f) |
 | OpenSSL 3.5.9, sonda TLS verificata sui due gruppi, 12/12 controlli nella topologia, liboqs 0.16.0 con 30 esecuzioni per algoritmo, contratto v1 ed esempi | Manuel (B) | [Crittografia a `9d031b1`](https://github.com/45manu95/QSNO-Quantum-Secure-Network-Orchestrator/tree/9d031b1a55d3ae35fa9700eb28c6d30f415907b6) |
 
-I 14 test della logica sono passati in locale con controller e helper simulati. Nei collaudi documentati sulla VM, la regola reale risulta `RULE_VERIFIED` e la transizione rimane `UNKNOWN` quando il socket dell'helper è indisponibile. Gli otto scenari JSON coincidono sui due branch. La dipendenza principale è quindi **server con risposte numerate → helper persistente → integrazione reale → campagna → consegna**.
+Il prossimo passaggio comune è integrare i rami su `develop` e ripetere i collaudi. I tre replay sono già collegati all'interfaccia 3D. La prova libera usa la policy QSNO tramite il servizio Python locale. Entrambi possono ripetere le verifiche di riproduzione e della prova libera dalla copia comune. [Avvio e uso della demo](../demo/README.md) · [Specifica dell'interfaccia](INTERFACCIA_E_SCENARI_QSNO.md).
 
 Il [primo report](REPORT_01_2026-11-23.md) resta il riferimento per le verifiche del 18 novembre. Verificare con il collega se l'aggiornamento è stato inviato e se il docente ha risposto sul perimetro. I prossimi aggiornamenti sono previsti il 7 e 21 dicembre e il 4 gennaio.
 
@@ -28,9 +28,10 @@ Il [primo report](REPORT_01_2026-11-23.md) resta il riferimento per le verifiche
 | Laboratorio e misure iniziali | Completata. VM, TLS, liboqs, prime misure e 12 controlli Mininet sui componenti. |
 | Rete, policy e contratto | Completata per la prima demo. Roberto ha pubblicato motore decisionale, chiamante e timestamp di ricezione dell'allarme. Il formato dei messaggi è stato usato da entrambe le parti. |
 | Helper persistente e collaudo locale | Completata. Con codice reale dei due componenti, l'IoT passa all'ibrido e il drone resta sulla stessa connessione. I log distinguono i due ACK. |
-| Demo integrata su Mininet, entro il 13 dicembre | Collaudo tecnico completato. Due cambi nominali superati, più un caso con servizio ibrido spento. In quest'ultimo l'IoT è rimasto bloccato e il drone ha continuato. |
-| Campagna comparativa, entro il 20 dicembre | Pilota completato. Primo blocco bilanciato completato e verificato, con 120 prove e dieci tentativi per condizione. Valutare l'estensione a 360 prove in base alla finestra disponibile sulla VM. |
-| Relazione e grafici, entro il 27 dicembre | Tre figure rigenerabili e sezione sperimentale in bozza. Da integrare con architettura, modello di minaccia e revisione congiunta. [Risultati e metodo](RISULTATI_CAMPAGNA_MININET.md). |
+| Demo integrata su Mininet, entro il 13 dicembre | Allarme, batteria e guasto superati dalla stessa revisione di prova. Restano l'integrazione condivisa e la ripetizione dalla copia comune su `develop`. |
+| Campagna comparativa, entro il 20 dicembre | Pilota completato. Primo blocco bilanciato verificato, con 120 prove e dieci tentativi per condizione. Ulteriori blocchi dopo la chiusura degli scenari e dell'interfaccia, se c'è tempo sulla VM. |
+| Interfaccia 3D e prova libera, entro il 20 dicembre | Prima versione funzionante in Chrome sul Mac. Tre replay, mappa 3D, schema alternativo, comandi di riproduzione e prova parametrizzabile collegata alla policy. Restano revisione congiunta, prova su Windows e prova di presentazione. [Guida della demo](../demo/README.md). |
+| Relazione e grafici, entro il 27 dicembre | Tre figure rigenerabili e bozza sperimentale con flusso della decisione e ipotesi di fiducia. Da integrare con il contributo di Roberto su policy e architettura e da rileggere insieme. [Risultati e metodo](RISULTATI_CAMPAGNA_MININET.md). |
 | Slide e demo registrata, entro il 3 gennaio | Da preparare sulla versione candidata. |
 | Verifica e consegna, 10 gennaio | Prove orali, correzioni e revisione finale condivisa. |
 
@@ -44,7 +45,7 @@ La [bozza dell'aggiornamento del 7 dicembre](REPORT_2026-12-07.md) riporta i con
 
 Un prototipo riproducibile su VM Linux che gestisce due client emulati, IoT e drone, collegati a un server tramite uno switch SDN. QSNO seleziona un profilo di scambio chiavi TLS in base a requisiti di sicurezza, capacità dichiarate, condizioni della rete e batteria simulata. Un evento di rischio simulato impone il profilo ibrido; il controller impedisce di continuare a usare il servizio classico quando non è più consentito. Gli endpoint aprono una nuova connessione e QSNO verifica l'esito prima di dichiarare completata la transizione.
 
-La consegna comprende codice, ambiente riproducibile, configurazioni, test essenziali, dati grezzi, grafici, relazione, slide, istruzioni della demo e una registrazione di riserva. Il calendario assume TLS 1.3 come integrazione principale e un evento IDS simulato. Chiedere al primo contatto utile con il docente se IPsec e IDS reale possono rientrare negli sviluppi futuri, se il perimetro è ancora aperto.
+La consegna comprende codice, ambiente riproducibile, configurazioni, test essenziali, dati grezzi, grafici, relazione, slide e demo. Per rispondere alla richiesta del docente, la demo include tre scenari completi verificati su Mininet. A questi si aggiunge una prova libera in cui il docente cambia i parametri. L'interfaccia nel browser visualizza la topologia in 3D e spiega decisioni ed esiti in italiano. Si consegna anche una copia riproducibile senza collegamento alla VM e una registrazione di riserva. Il calendario assume TLS 1.3 come integrazione principale e un evento IDS simulato. Chiedere al primo contatto utile con il docente se IPsec e IDS reale possano rientrare negli sviluppi futuri, se il perimetro è ancora aperto.
 
 ### Ambito obbligatorio
 
@@ -58,16 +59,18 @@ La consegna comprende codice, ambiente riproducibile, configurazioni, test essen
 8. Enforcement SDN: il servizio classico è bloccato per il client soggetto a policy ibrida obbligatoria.
 9. Benchmark separati con liboqs per ML-KEM-768, ML-DSA-44 e Falcon-512, se disponibili nella release fissata; per Falcon dichiarare esattamente l'implementazione, senza equipararla automaticamente a uno standard FN-DSA finale.
 10. Confronto sperimentale fra policy classica fissa, ibrida fissa e adattiva, con misure e limiti espliciti.
+11. Tre scenari d'esame con stato iniziale, evento, decisione, verifica dell'esito e ripristino. Una quarta prova permette al docente di variare i parametri.
+12. Interfaccia web locale con topologia 3D animata, gestione della riproduzione, spiegazioni semplici, dettagli verificabili e vista alternativa. [Specifica](INTERFACCIA_E_SCENARI_QSNO.md).
 
 ### Estensioni, soltanto dopo il completamento dell'ambito obbligatorio
 
 - Collegamento di un IDS reale a QSNO al posto del generatore di eventi.
 - Firme ML-DSA nell'autenticazione TLS, se lo stack scelto le supporta e il percorso certificati è verificato.
 - Transizione con una seconda connessione preparata in anticipo per ridurre l'interruzione.
-- Dashboard o interfaccia grafica.
+- Avvio dalla grafica di prove Mininet parametrizzate e rifiniture della presentazione, come lettura vocale e animazioni aggiuntive.
 - IPsec/IKEv2, altri algoritmi e misure su hardware ARM reale: sviluppi successivi, non impegni per il 10 gennaio.
 
-Non si scrivono primitive crittografiche, combinatori ibridi o protocolli personalizzati. Un'estensione non può utilizzare le ore necessarie a dati, relazione o prove della demo. Dopo il 20 dicembre non si aggiungono funzionalità.
+Le primitive, il combinatore ibrido e TLS sono forniti dallo stack di laboratorio. Le ore di sviluppo servono a integrare e verificare QSNO, i risultati e la demo. Dal 21 dicembre si dà priorità a correzioni, relazione, prova su proiettore e materiali d'esame.
 
 ## 2. Budget di tempo
 
@@ -83,7 +86,7 @@ Le 8 ore settimanali sono disponibilità complessiva, comprensiva di coordinamen
 | 4–10 gennaio | 16 h | 12 h | 4 h |
 | **Totale dal 30 novembre** | **80 h** | **66 h** | **14 h** |
 
-Il carico pianificato è di 33 ore a persona con 7 di riserva, assumendo 4 ore disponibili a testa in ciascuna delle due settimane festive. Studio per l'esame, coordinamento, report e prove orali rientrano in queste ore.
+Dal 7 dicembre il budget residuo pianificato è di **52 ore di lavoro in due**, con **12 ore di riserva**. Nelle due settimane festive si stimano 4 ore disponibili e 3 ore programmate a testa per settimana. Studio per l'esame, coordinamento, report e prove orali rientrano in queste ore. La stima del budget decorre dalle settimane indicate e le attività concluse restano nel consuntivo del 4 dicembre.
 
 ## 3. Divisione del lavoro e collaborazione
 
@@ -94,6 +97,7 @@ Roberto è A, responsabile di rete e orchestratore. Manuel è B, responsabile de
 | Ambiente | Mininet, OVS, controller, accesso alla VM | OpenSSL, liboqs, build e dipendenze |
 | Prototipo | Topologia, motore QSNO, regole OpenFlow | Servizi TLS, helper client, verifica del gruppo negoziato |
 | Misure | Driver di scenario, eventi, tempi della decisione e verifica SDN | Apertura del canale, risposte applicative, interruzione, controllo dei dati e grafici |
+| Interfaccia e scenari | Scenario batteria, significato degli stati, verifica di policy e regole, ripristino | Formato degli eventi per la demo, 3D, spiegazioni, controlli per il docente e prova offline |
 | Relazione | Architettura, policy, minacce e limiti SDN | Primitive, metodologia, risultati e grafici |
 | Consegna | Avvio, reset, sceneggiatura della demo | Riproducibilità dello stack, dati, registrazione |
 
@@ -101,7 +105,7 @@ Ogni componente ha un responsabile, ma l'altro studente lo deve saper avviare e 
 
 **Ritmo ordinario per persona:** circa 30 minuti di coordinamento, due sessioni da 2 ore di lavoro autonomo, circa 2 ore di integrazione/verifica e circa 1,5 ore di documentazione o riserva. Nelle settimane festive: circa 4 ore a testa disponibili, 3 pianificate.
 
-**Git e VM condivisa.** Usare directory distinte per le sessioni di lavoro. Entro il 13 dicembre preparare la revisione comune dei tre branch e verificare la demo integrata su `develop` dopo le PR. Risolvere nel merge eventuali differenze nei README e tenere la copia condivisa degli esempi JSON. Usare la stessa revisione integrata per tutte le prove della campagna. Concordare una finestra esclusiva sulla VM per misure, avvio e ripristino. La revisione di consegna passa da `develop` a `main` dopo le prove finali.
+**Git e VM condivisa.** Usare directory distinte per le sessioni di lavoro. Entro il 13 dicembre integrare i tre rami su `develop` dopo la revisione e provare i casi dalla stessa copia. Per l'integrazione usare i file sorgente Python e le regole di esclusione della cache già verificate nella copia di prova. Conservare commit e configurazione di ogni blocco sperimentale. Per eventuali blocchi aggiuntivi, confrontare con il primo blocco dopo aver verificato equivalenza di codice eseguito e configurazione. Concordare una finestra esclusiva sulla VM per misure, avvio e ripristino. La revisione di consegna passa da `develop` a `main` dopo le prove finali.
 
 **Issue:** ogni attività deve indicare responsabile, risultato atteso, verifica, stima e dipendenze. Nessuna PR deve limitarsi a «compila»: allegare il controllo funzionale rilevante e aggiornare la documentazione quando cambia l'uso.
 
@@ -204,49 +208,45 @@ Manuel definisce anche il formato applicativo dei messaggi tra helper e server. 
 
 ## 6. Calendario operativo e criteri di completamento
 
-### 30 novembre–6 dicembre — prima prova reale dell'helper
+### Fino al 6 dicembre — stato del prototipo e report
 
-**Manuel (7 h).** 1 h per leggere `qsno_tls.py` seguendo un collegamento dal comando OpenSSL al risultato. 3 h per prototipare il piccolo client/server TLS e far rispondere il server a più messaggi numerati sulla stessa connessione, prima in classico e poi in ibrido. 2 h per aprire il socket dell'helper, restituire `IDLE` con `get_status` e provare una prima richiesta `set_profile` manuale. 1 h per confronto con Roberto, appunti e preparazione del report.
+L'helper mantiene la connessione, il collaudo congiunto è riuscito ed esiste un primo blocco di 120 misure. Entro il 6 dicembre allineare la bozza da inviare il 7, identificare le modifiche locali da integrare e condividere i quattro scenari e il formato degli eventi per la demo. [Bozza per il docente](REPORT_2026-12-07.md).
 
-**Roberto (7 h).** 2 h per preparare l'avvio comune a partire dalla topologia, da Ryu e dal chiamante già pubblicati. 2 h per verificare le risposte che il chiamante dovrà interpretare con l'helper reale, comprese risposta assente, lettura successiva dello stato e fallimento confermato. 2 h per preparare scenario iniziale, log e reset della prova. 1 h per allineamento, verifica congiunta e report.
+### 7–13 dicembre — integrazione e tre scenari verificati
 
-**Prova di chiusura, 6 dicembre.** Il client vede più risposte sullo stesso canale, osserva entrambi i gruppi e verifica il certificato. Una richiesta manuale raggiunge l'helper reale sul socket e produce evidenze TLS e applicative controllabili. Registrare ciò che funziona per il report del 7 dicembre. Il risultato didattico di Manuel è spiegare la differenza fra una singola sonda e una connessione che resta aperta.
+**Roberto (7 h).** 2 h per integrare rete e logica su `develop` e verificare l'avvio di Ryu. 2 h per ripetere e rivedere i tre casi dalla copia comune, compreso lo sblocco del drone. 2 h per il contributo di architettura e policy. 1 h per revisione congiunta e report.
 
-### 7–13 dicembre — primo QSNO completo su Mininet
+**Manuel (7 h).** 2 h per integrare helper e TLS e ripetere i casi dalla copia comune. 2 h per verificare che la build comune mostri la stessa sequenza dei log. 3 h per ripetere su quella copia i casi della prova libera e controllare avvio e ripristino.
 
-**Manuel (7 h).** Completare il ciclo di connessione e lo stato dell'helper con `set_profile`, `get_status`, `stop`, timeout dal contratto ed esiti verificabili. Verificare che, al cambio, il primo ACK appartenga alla nuova connessione e che le sequenze continuino da dove erano arrivate. Provare almeno un certificato rifiutato e un nuovo collegamento che scade.
+**Verifica del 13 dicembre.** I tre casi avviano Mininet da uno stato pulito, verificano l'esito con lo switch e l'helper e lasciano un rapporto leggibile. Il caso batteria mostra il primo campione in attesa, il secondo coerente dopo almeno 10 secondi e il primo ACK classico sulla nuova connessione. Nel browser si può riprodurre almeno il cambio riuscito, con dati coerenti con il rapporto.
 
-**Roberto (7 h).** Collegare il chiamante al socket dell'helper reale e riusare policy e client SDN. Verificare il blocco della porta classica per il solo IoT, la continuità del drone, la correlazione di `run_id` e `policy_version` e il ripristino della prova. Definire come recuperare uno stato `UNKNOWN` se la stessa decisione resta desiderata e il socket torna disponibile.
+### 14–20 dicembre — interfaccia 3D e prova libera
 
-**Prova di chiusura, 13 dicembre.** Da un avvio pulito, l'IoT parte in classico e il drone comunica. Un evento alto induce automaticamente decisione, blocco, riconnessione e primo ACK ibrido verificato. Dopo l'evento, una prova autorizzata sul solo servizio classico dell'IoT mostra l'effetto del blocco. Ripetere lo scenario da stato pulito e provare almeno un fallimento con blocco conservato. Se l'integrazione slitta, concentrare la riserva su un solo cambio `CLASSIC → HYBRID` dell'IoT e completarlo prima della campagna.
+**Roberto (7 h).** 3 h per ripetere e produrre evidenze uniformi per i tre casi. 2 h per verificare che la prova libera chiami la policy esistente e risponda correttamente a soglia, allarme, reset e capacità. 2 h per spiegare architettura, stati e verifica delle regole nella relazione e nella demo.
 
-### 14–20 dicembre — robustezza, esperimenti e chiusura delle funzionalità
+**Manuel (7 h).** 3 h per collaudo di presentazione, leggibilità sul proiettore e correzioni dell'interfaccia. 2 h per verificare il servizio Python, la vista alternativa e il pacchetto da provare offline. 2 h per confronto con i rapporti, revisione con Roberto e aggiornamento del 21 dicembre.
 
-**Roberto (7 h).** Preparare e avviare il runner delle tre strategie, verificare configurazioni di rete, log delle regole, pulizia tra prove ed esclusività della VM. Eseguire i casi duplicato, capacità mancanti e reset. Annotare architettura, policy ed enforcement per la relazione.
-
-**Manuel (7 h).** Verificare gestione di ACK mancanti, profilo fallito e cambi sulle due tipologie di client. Salvare istanti e sequenze, controllare i risultati e produrre le prime figure. Scrivere metodologia TLS e distinguere microbenchmark, sonda e prova applicativa.
-
-**Prova di chiusura, 20 dicembre.** Entrambi eseguono la demo dal README. Campagna con almeno un blocco bilanciato completo e risultati leggibili, obiettivo 360 prove se il pilota e la finestra sulla VM lo permettono. Con prove da 20 secondi, 360 esecuzioni occupano almeno due ore di VM, oltre a preparazione, ripristino e tempo di attesa. Usare il pilota per prenotare una finestra realistica. Salvare revisione, configurazione, dati e primi grafici. Da questa data la priorità passa a correzioni, analisi e materiali d'esame.
+**Verifica del 20 dicembre.** Si possono riprodurre i tre scenari nel browser e ottenere due decisioni diverse nella prova libera cambiando solo l'allarme o la batteria. Le schermate mostrano l'origine dei risultati. Il blocco da 120 fornisce i dati per la relazione. Se restano ore e una finestra sulla VM, valutare ulteriori blocchi bilanciati verificando che l'esperimento resti confrontabile. [Compiti e criteri dell'interfaccia](INTERFACCIA_E_SCENARI_QSNO.md#5-compiti-tempi-e-criteri-di-accettazione).
 
 ### 21–27 dicembre — analisi e relazione, 3 h a testa
 
-**Roberto.** Scrivere modello di minaccia, architettura, scelta della policy e osservazioni SDN. Controllare che la relazione attribuisca correttamente gli esiti al controller e agli endpoint.
+**Roberto.** 2 h per modello di minaccia, architettura, policy e osservazioni SDN. 1 h per rivedere le spiegazioni della grafica e provare il pacchetto offline su Windows.
 
-**Manuel.** Rifinire grafici e parte crittografica, discutere variabilità, timeout, limiti della VM e differenze con BB84. Verificare in coppia i conteggi prima di fissare i risultati.
+**Manuel.** 2 h per rifinire la parte crittografica, la metodologia, i limiti e il confronto con BB84. 1 h per la leggibilità del 3D, la vista alternativa e i controlli sul Mac.
 
-**Prova di chiusura, 27 dicembre.** Bozza completa della relazione con collegamenti a codice, dati e grafici rigenerabili. Corredare ogni risultato principale con scenario, metrica, unità e denominatore.
+**Verifica del 27 dicembre.** Bozza completa della relazione con collegamenti a codice, dati e grafici rigenerabili. Ogni risultato riporta scenario, metrica, unità e denominatore. Entrambi riescono a leggere i tre replay e a usare la prova libera senza connessione alla VM.
 
 ### 28 dicembre–3 gennaio — riproducibilità e materiali d'esame, 3 h a testa
 
-**Roberto.** Preparare guida di avvio, arresto e ripristino e l'ordine dei passaggi della demo.
+**Roberto.** 2 h per istruzioni di avvio e ripristino, con prova da una copia pulita. 1 h per provare l'esposizione dei tre scenari con Manuel.
 
-**Manuel.** Verificare dipendenze, configurazione e generazione dei certificati di laboratorio su ambiente noto. Preparare figure, slide e registrazione di riserva con Roberto.
+**Manuel.** 2 h per slide e registrazione con Roberto. 1 h per preparare l'interfaccia offline con dati e dipendenze già disponibili.
 
 **Prova di chiusura, 3 gennaio.** Revisione candidata identificata. Relazione riletta, slide in bozza, dati archiviati e demo fatta partire da chi non ha scritto lo script. Inviare l'aggiornamento previsto per il 4 gennaio.
 
 ### 4–10 gennaio — consegna e prova orale, 6 h a testa
 
-**Insieme.** Provare l'esposizione due volte, scambiando chi spiega rete e crittografia. Chiudere le correzioni, identificare la revisione finale condivisa, esportare relazione e slide e verificare il backup di demo e dati.
+**Insieme (6 h a testa).** 2 h per due prove orali, con ruoli scambiati e prova libera condotta dall'altro. 2 h per correggere problemi riscontrati e verificare il pacchetto offline su schermo esterno. 2 h per revisione finale, esportazione di relazione e slide e consegna della demo e dei dati.
 
 **Prova di chiusura, 10 gennaio.** Versione finale su `main` tramite il flusso concordato con revisione dei due studenti, tag di consegna, README verificato, relazione, slide, grafici rigenerabili e demo registrata.
 
@@ -264,6 +264,8 @@ Per ogni passaggio tenere tre note brevi: cosa entra nel codice, quale decisione
 
 
 ## 7. Esperimenti: cosa dimostrare e come
+
+I tre scenari d'esame verificano comportamenti distini che la demo rende visibili. La campagna comparativa misura le tre strategie nelle stesse condizioni su più ripetizioni. I risultati della campagna alimentano grafici e relazione. [Scenari d'esame e interfaccia](INTERFACCIA_E_SCENARI_QSNO.md).
 
 ### Domande di ricerca
 
@@ -290,9 +292,9 @@ Il link server–switch resta uguale nelle prove. Il ritardo nella tabella non �
 - Tre policy: classica fissa, ibrida fissa, adattiva.
 - Due profili client: IoT e drone.
 - Due condizioni di rete: nominale e degradata.
-- Le combinazioni sono **12**. Eseguire un pilota, poi un primo blocco bilanciato da **10 ripetizioni per combinazione (120 prove)**. Puntare a tre blocchi completi, **30 per combinazione (360 prove)**, se il pilota conferma tempi e stabilità. Se si ferma la raccolta, pubblicare il numero effettivo di tentativi e di esiti validi per combinazione.
+- Le combinazioni sono **12**. Il pilota e il primo blocco bilanciato da **10 ripetizioni per combinazione (120 prove)** sono completati. Se gli scenari d'esame e l'interfaccia sono pronti, si possono aggiungere fino a due blocchi da 120 sulla stessa configurazione verificata. Riportare il numero effettivo di tentativi e di esiti validi per combinazione.
 - Eseguire le prove in serie con ordine mescolato e seed salvato per ogni blocco. Usare una finestra esclusiva sulla VM e uno stato iniziale controllato a ogni prova.
-- Usare lo stesso carico in tutte le strategie. Il pilota parte da messaggi numerati di circa 1 KiB ogni 500 ms per 20 secondi, con evento al secondo 10. Fissare i valori dopo aver misurato il tempo di avvio e verificato che la finestra dopo l'evento consenta di osservare anche i timeout. Se la connessione iniziale fallisce, registrare il fallimento della prova.
+- Usare lo stesso carico in tutte le strategie. Il blocco verificato usa messaggi applicativi e ACK da 1.024 byte, intervallo di invio previsto di 500 ms e finestra di 20 secondi con evento al secondo 10. Se la connessione iniziale fallisce, registrare il fallimento della prova.
 - Aprire una nuova connessione all'inizio di ciascuna prova e dopo un cambio di profilo. Usare handshake completi, senza resumption o 0-RTT nel confronto principale.
 
 La strategia classica fissa è un riferimento di laboratorio. Continua sul classico dopo l'evento e risulta non conforme al requisito ibrido. L'ibrida fissa parte già conforme e registra «nessun cambio». Per l'adattiva impostare rischio iniziale basso, minimo `CLASSIC` e batteria simulata al 25% in entrambi i client. Questo rende il classico inizialmente ammesso e selezionato secondo la policy attuale, anche su rete nominale. Lo stesso evento alto impone poi l'ibrido in tutte le celle adattive. Salvare eventuali casi senza transizione come tali, con metrica di transizione non applicabile. I casi di telemetria con soglia e stabilizzazione appartengono alle prove funzionali.
@@ -347,8 +349,10 @@ Test automatici piccoli e mirati per priorità delle policy, capacità, eventi d
 |---|---|
 | Entro la prima sessione manca una modalità per mantenere TLS aperto e leggere il gruppo | Passare a un client/server minimo collegato a OpenSSL 3.5.9 e collaudare su loopback prima di Mininet |
 | Helper incompleto al 6 dicembre | Mostrare al docente la parte reale riuscita e i passaggi ancora aperti. Usare la riserva per il cambio IoT con ACK verificato |
-| Demo instabile al 13 dicembre | Correggere prima cambio, timeout e ripristino. Dare la precedenza alla prova automatica IoT e al controllo sul drone. Avviare la campagna dopo una prova integrata ripetibile |
-| Finestra sulla VM troppo breve per 360 prove | Completare almeno il primo blocco da 120 quando possibile, poi aggiungere blocchi bilanciati. Dichiarare numerosità effettiva, errori e limiti |
+| Uno scenario Mininet è instabile al 13 dicembre | Dare precedenza a sequenza, timeout, verifica dell'ACK e ripristino. Sviluppare l'interfaccia usando i rapporti già validi, quindi aggiungere il replay del terzo scenario dopo il collaudo |
+| Finestra sulla VM troppo breve per 360 prove | Usare il blocco verificato da 120 e dichiarare numerosità, esiti e limiti. Riservare il tempo sulla VM al collaudo degli scenari d'esame |
+| 3D lento o indisponibile sul portatile o sul proiettore | Usare la vista alternativa con la stessa sequenza e gli stessi dati. Provare la copia offline su entrambi i computer prima della registrazione |
+| Interfaccia in ritardo | Chiudere prima i tre replay, la lettura delle decisioni e la prova libera locale. Concentrare le rifiniture 3D sulla leggibilità in aula |
 | Primo risultato non mostra un vantaggio prestazionale di QSNO | Verificare la metodologia e presentare il trade-off osservato; non modificare i dati o scegliere solo scenari favorevoli |
 | Problema hardware/VM a gennaio | Ripartire da snapshot noto e materiali offline; usare registrazione e risultati già esportati per la presentazione |
 
@@ -365,6 +369,7 @@ orchestrator/      # policy, eventi e chiamante dell'helper
 contracts/         # esempi dei messaggi di controllo
 crypto/            # sonda, benchmark, helper e traffico TLS
 scripts/           # setup, avvio, reset, esperimenti, analisi
+demo/              # interfaccia web, servizio locale e registrazioni per gli scenari
 tests/             # policy e verifiche integrate essenziali
 results/           # dati grezzi leggeri e grafici esportati
 docs/              # architettura, piano, metodologia, demo
@@ -393,26 +398,25 @@ Correggere nell'analisi preventiva almeno: semplificazione su AES-128/Grover; co
 
 Problema, obiettivo e ambito; architettura; policy; transizione; ambiente; metodologia; due/tre risultati principali; gestione di un errore; limiti; contributi personali e sviluppi futuri. Evitare di riempire le slide di codice o liste di tutti gli algoritmi conosciuti.
 
-### Demo di circa 5–7 minuti
+### Demo di circa 7–9 minuti, adattabile al tempo d'esame
 
-1. Avvio da stato noto e visualizzazione della topologia.
-2. Traffico normale, profilo attivo e gruppo negoziato.
-3. Evento alto per un client in stato classico consentito.
-4. Decisione QSNO, blocco del classico, riconnessione ibrida e ripresa dei messaggi.
-5. Mostrare un tentativo sul servizio classico rifiutato.
-6. Mostrare un client senza capacità ibrida e il relativo blocco esplicito.
-7. Aprire un grafico già generato con le misure e spiegare un limite dell'esperimento.
+1. **Orientamento, 1 minuto.** Selezionare un nodo nella topologia 3D e mostrare da dove arrivano decisioni e risposte.
+2. **Allarme e ripresa, 1–2 minuti.** Avviare il caso IoT, mostrare regola verificata, nuova connessione e primo ACK ibrido. Far vedere che il drone continua.
+3. **Batteria e stabilizzazione, 1–2 minuti.** Mostrare sul drone il primo campione in attesa, il secondo coerente e il cambio al classico. In replay avanzare per passaggi, mantenendo visibili i tempi effettivi.
+4. **Ibrido indisponibile, 1 minuto.** Mostrare il traffico classico scartato per l'IoT e lo stato finale di blocco.
+5. **Prova libera, 2 minuti.** Lasciare al professore i controlli di dispositivo, batteria, rete e allarme. Chiedergli di scegliere un caso e mostrare la spiegazione della decisione.
+6. **Risultato sperimentale, 1 minuto.** Aprire il grafico dei tempi di reazione e riportare numerosità e condizioni delle misure.
 
-Preparare una registrazione breve, snapshot della VM e risultati esportati; il giorno dell'esame non deve dipendere da download o aggiornamenti. Entrambi devono saper spiegare perché servono gli agent, perché TLS richiede un nuovo handshake, cosa prova l'IDS simulato e perché Mininet non misura la batteria reale.
+Preparare la build web locale, i replay, uno snapshot noto della VM e una registrazione breve. Almeno una prova della demo si svolge con la rete del portatile scollegata. Entrambi devono saper spiegare perché servono gli agent, perché si apre una nuova connessione TLS, che cosa rappresentano evento e batteria simulati e come si riconoscono i dati verificati. [Copione e controlli degli scenari](INTERFACCIA_E_SCENARI_QSNO.md).
 
 ### Aggiornamenti al docente ogni due settimane
 
 | Data proposta | Evidenze da presentare | Passo successivo |
 |---|---|---|
 | 23 novembre 2026 | Bozza con 12 controlli TLS/Mininet/SDN e microbenchmark. Invio e riscontro del docente da verificare | Portare evidenze e domande sul perimetro al primo contatto utile |
-| 7 dicembre 2026 | Policy, blocco reale, risultati pilota di Roberto e prima prova dell'helper effettivamente riuscita | Chiudere la demo automatica su Mininet |
-| 21 dicembre 2026 | Demo integrata, caso negativo, numero effettivo di prove e primi grafici | Analisi e relazione completa |
-| 4 gennaio 2027 | Relazione, risultati consolidati, revisione candidata e demo registrata | Prove orali e correzioni finali |
+| 7 dicembre 2026 | Tre scenari verificati su Mininet, 120 prove comparative e prima versione dell'interfaccia con prova libera | Integrare `develop` e ripetere il collaudo da un avvio pulito |
+| 21 dicembre 2026 | Stato dei tre scenari e dell'interfaccia, prova libera, numerosità effettiva e grafici | Completare la relazione e verificare il pacchetto offline |
+| 4 gennaio 2027 | Relazione, revisione candidata, demo registrata e verifiche su Mac e Windows | Prove orali e correzioni finali |
 | 10 gennaio 2027 | Versione finale del progetto, materiali e backup | Preparazione alla data effettiva dell'esame |
 
 Per ciascun report dedicare 30–45 minuti già compresi nel budget. Uno studente prepara la bozza e l'altro verifica commit, prove e risultati.
@@ -428,6 +432,9 @@ Formato consigliato: massimo una pagina con obiettivo del periodo, attività con
 - [ ] Le misure distinguono setup del canale, decisione, applicazione e interruzione.
 - [ ] Dati grezzi, configurazioni e manifest identificano il codice usato.
 - [ ] Grafici e tabelle sono rigenerabili dai dati conservati.
+- [ ] I tre scenari completi sono ripetibili su Mininet dalla revisione condivisa e rivedibili nell'interfaccia 3D.
+- [ ] Il docente può variare i parametri nella prova libera e vedere due decisioni diverse usando la policy QSNO.
+- [ ] Il browser indica l'origine dei risultati e la demo funziona offline con vista 3D e alternativa.
 - [ ] Le conclusioni non attribuiscono al laboratorio proprietà hardware o energetiche non misurate.
 - [ ] Relazione e slide descrivono l'implementazione effettiva.
 - [ ] Demo eseguita da entrambi, registrazione pronta e backup disponibile.

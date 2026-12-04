@@ -155,7 +155,39 @@ La prova sul Mac ha verificato la sequenza crescente durante il cambio dell'IoT,
 
 `check_qsno_transition.py` automatizza il percorso completo. Entrambi i client partono sul classico. Dopo almeno tre ACK dell'IoT e del drone, il lettore di Roberto riceve un allarme alto per l'IoT. Il programma controlla che il primo ACK ibrido appartenga alla policy dell'allarme e che il drone continui sulla propria connessione classica. In modalità Mininet, un nuovo tentativo TCP dell'IoT sulla porta 4433 deve andare in timeout e il contatore dei pacchetti scartati dalla regola dell'IoT deve aumentare.
 
-Il runner usa la revisione della logica `5dbb7adeeac24df06e5075ff841814b5fec8b67f` e quella di rete `e8a2dd3fc7c5baa3e1c084a068064e592761f706`. Sulla VM tenere Ryu già avviato con il controller di progetto e lasciare libera la rete Mininet. Dalla copia della cartella `crypto` sulla VM:
+#### Avvio dalla copia integrata
+
+La copia Git comune deve includere le revisioni di logica e rete descritte sotto. Dalla radice della stessa copia sulla VM, eseguire le verifiche di policy, elaborazione eventi, risposte dell'helper e regole SDN, poi avviare Ryu in primo piano.
+
+```bash
+python3 -B -m unittest discover -s tests -v
+bash scripts/start_controller.sh
+```
+
+In un secondo terminale, dalla stessa radice, eseguire la demo. Mininet avvia la rete per questa prova. Il comando usa OpenSSL e i certificati già preparati nella VM.
+
+```bash
+lab="$HOME/qsno-crypto"
+repo="$(pwd -P)"
+sudo python3 -B crypto/check_qsno_transition.py --mode mininet \
+  --project-repo "$repo" --openssl-dir "$lab/openssl-3.5.9" \
+  --ca "$lab/tls-lab/ca.crt" --cert "$lab/tls-lab/server.crt" --key "$lab/tls-lab/server.key" \
+  --output "$lab/results/qsno-demo-$(date -u +%Y%m%dT%H%M%SZ)"
+```
+
+L'esito atteso è `complete (ryu_openflow)`. Il rapporto registra in `project_commit` la revisione effettiva usata per rete, logica e crittografia. Per provare il guasto, ripetere con `--scenario hybrid-unavailable` e un nuovo percorso di output. La rete di prova viene chiusa dal runner. Alla fine fermare il proprio Ryu con Ctrl+C nel primo terminale.
+
+Per lo scenario batteria, ripetere lo stesso comando con `--scenario battery-drop --profile nominal` e un nuovo percorso di output. Il drone parte sull'ibrido con batteria dichiarata all'80%. Il primo campione al 25% resta `PENDING` e il drone riceve ancora risposte sull'ibrido. Al secondo campione, dopo almeno 10 secondi, QSNO verifica lo sblocco del classico e il drone riceve un nuovo ACK con gruppo `X25519`. L'IoT resta sulla stessa connessione. Il rapporto salva l'intervallo tra i campioni e il tempo dal secondo campione al primo ACK classico.
+
+Lo scenario è riuscito prima sul Mac con TLS reale e SDN simulato, poi su Mininet con Ryu e lo switch effettivo. Nella prova su VM, i due campioni sono arrivati a 10.021,403 ms di distanza. Il drone ha ricevuto il primo ACK classico 71,284 ms dopo la conferma e l'IoT ha mantenuto la stessa connessione. [Prova su Mininet](results/scenarios-vm-2026-12-04/battery-drop/report.json) · [Collaudo locale](results/battery-mac-2026-12-04/report.json).
+
+Il 4 dicembre, la revisione di prova `1ecaa50fc82761cf582fcb4a984ab4b26fee12cc` ha superato i 22 test automatici e i due collaudi su Mininet. Nel cambio riuscito il primo ACK ibrido è arrivato dopo 170,384 ms dalla ricezione dell'allarme. Nel caso di guasto l'IoT è rimasto `BLOCKED` e il contatore dei pacchetti scartati è salito da 3 a 8. Il drone ha continuato sulla stessa connessione in entrambe le prove. Dopo il collaudo sono stati verificati rimozione dello switch e delle sue interfacce, chiusura del controller e rimozione dei socket di controllo. [Riepilogo](results/integration-vm-2026-12-04/verification.json) · [Cambio riuscito](results/integration-vm-2026-12-04/transition/report.json) · [Guasto](results/integration-vm-2026-12-04/hybrid-unavailable/report.json).
+
+La revisione di prova `eb40d6290fb681dc29ff426c3349cd2bca03ecbd` ha poi superato i 22 test e tutti e tre gli scenari in serie. Al termine sono state verificate le risorse della prova e la chiusura del controller. [Riepilogo dei tre scenari](results/scenarios-vm-2026-12-04/verification.json).
+
+#### Riproduzione dei collaudi con copie separate
+
+Le prove precedenti usano la revisione della logica `5dbb7adeeac24df06e5075ff841814b5fec8b67f` e quella di rete `e8a2dd3fc7c5baa3e1c084a068064e592761f706`. Sulla VM tenere Ryu già avviato con il controller di progetto e lasciare libera la rete Mininet. Dalla copia della cartella `crypto` sulla VM:
 
 ```bash
 lab="$HOME/qsno-crypto"
@@ -168,7 +200,7 @@ sudo python3 -B check_qsno_transition.py --mode mininet \
 
 Indicare i percorsi effettivi delle due copie Git se diversi. La prova avvia i propri processi e la propria rete, poi rimuove la regola e le risorse che ha creato. `report.json` contiene le decisioni, gli ACK prima e dopo, le evidenze sullo switch, le revisioni e gli hash dei sorgenti impiegati. Usare `event_to_first_hybrid_ack_ms` come tempo di reazione e `ack_gap_ms` per l'intervallo percepito dal client. Il campo `injection_to_ack_ms` resta disponibile per confrontare i collaudi precedenti e parte dall'istante di consegna dell'evento al lettore.
 
-Con `--mode loopback` si usano TLS e chiamante di Roberto reali sul Mac e una risposta SDN simulata. In questa modalità il report riporta `sdn=simulated`.
+Con `--mode loopback` si usano TLS e chiamante di Roberto reali sul Mac e una risposta SDN simulata. In questa modalità il report riporta `sdn=simulated`. Su macOS il runner richiede Python 3.10 o successivo, così l'helper e il lettore usano lo stesso riferimento con `time.monotonic_ns()`. [Documentazione Python](https://docs.python.org/3/library/time.html#time.monotonic).
 
 Il 4 dicembre 2026 la prova `switch-nym8x8se` è riuscita sulla VM con profilo nominale, Ryu/OpenFlow e OpenSSL 3.5.9. L'IoT è passato dall'ACK 3 classico all'ACK 4 ibrido. Il drone ha proseguito dall'ACK 3 all'ACK 9 sulla stessa connessione classica. Il tentativo TCP classico dell'IoT è scaduto e il contatore della regola è passato da 6 a 9. Il tempo dall'allarme al primo ACK ibrido è stato 88,215 ms, mentre l'intervallo fra gli ACK è stato 387,037 ms. Sono misure di una singola esecuzione su rete nominale. [Rapporto della VM](results/transition-vm-2026-12-04/report.json) · [Log IoT](results/transition-vm-2026-12-04/iot-events.jsonl) · [Log drone](results/transition-vm-2026-12-04/drone-events.jsonl).
 

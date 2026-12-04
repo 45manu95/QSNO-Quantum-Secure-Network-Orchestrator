@@ -2,6 +2,8 @@
 
 Stato al 19 novembre 2026; prove sulla VM del 18 novembre. Consegna interna: 10 gennaio 2027. Disponibilità: 8 ore settimanali per studente, comprese scrittura, revisione e preparazione dei report.
 
+Il quadro qui sotto documenta la pianificazione iniziale. Per attività, numeri e scadenze aggiornati, consultare il [piano operativo del 4 dicembre](PIANO_PROGETTO_GENNAIO_2027.md) e la [progettazione dell'interfaccia d'esame](INTERFACCIA_E_SCENARI_QSNO.md).
+
 ## Il prodotto finale
 
 QSNO sarà un programma che gestisce comunicazioni sicure in una rete emulata. Riceve le condizioni di un dispositivo/rete e un evento di rischio; decide un profilo ammesso; fa applicare la decisione a rete ed endpoint; verifica il risultato e conserva le misure.

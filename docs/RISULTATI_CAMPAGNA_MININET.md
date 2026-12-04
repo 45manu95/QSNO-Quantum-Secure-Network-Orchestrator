@@ -1,11 +1,21 @@
 # Valutazione sperimentale di QSNO su Mininet
 
-Manuel Ganino e Roberto Di Bella · Network Security  
+Manuel Ganino e Roberto Di Bella · Network Security
+
 Primo blocco di misure raccolto il 4 dicembre 2026
 
 ## Domanda sperimentale
 
 Quando un allarme impone il profilo ibrido, QSNO riesce a cambiare il collegamento e riprendere la comunicazione? Misuriamo il tempo necessario al cambio e confrontiamo l'esito con quello di due strategie che tengono fisso il profilo iniziale.
+
+## Dall'allarme alla risposta del server
+
+1. QSNO riceve un evento di rischio per un dispositivo. L'allarme alto impone il profilo ibrido e la decisione ha un identificativo e una versione.
+2. Ryu installa sullo switch una regola che scarta il traffico TCP del dispositivo verso il servizio classico. QSNO controlla le statistiche OpenFlow per verificare la regola.
+3. Tramite un socket Unix nella VM, QSNO chiede all'helper del dispositivo di cambiare profilo. L'helper chiude il precedente collegamento e ne apre uno nuovo verso il servizio ibrido.
+4. L'helper controlla certificato, nome del server e gruppo TLS. Quando il server conferma il messaggio numerato sulla nuova connessione, l'helper consegna a QSNO l'evidenza del cambio. Se il collegamento ibrido fallisce dopo la verifica della regola, il blocco del servizio classico resta attivo.
+
+Nel laboratorio assumiamo affidabili gli amministratori della VM, il controller, l'autorità di certificazione di prova e i componenti che generano eventi e telemetria. Il filtro dello switch si basa sugli indirizzi dei nodi assegnati nella topologia e sulle porte dei servizi. Il certificato TLS autentica il server per il client, mentre gruppo negoziato e ACK sono osservati dall'helper. Gli esperimenti verificano l'applicazione della policy dopo un allarme fornito dall'ambiente di test. [Architettura e policy di Roberto](https://github.com/45manu95/QSNO-Quantum-Secure-Network-Orchestrator/blob/5dbb7adeeac24df06e5075ff841814b5fec8b67f/docs/architettura_policy_pilota.md).
 
 ## Metodo
 

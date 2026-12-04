@@ -4,14 +4,17 @@ Progetto del corso di Network Security di Manuel Ganino e Roberto Di Bella. L'ob
 
 ## Stato del prototipo — 4 dicembre 2026
 
-Il prototipo è stato collaudato sulla VM con Mininet, Open vSwitch e Ryu. Dopo un allarme simulato QSNO blocca il classico per il client interessato e l'helper apre una nuova connessione TLS ibrida verificata. La prima campagna comparativa ha dato l'esito previsto in **120 prove su 120**.
+Il prototipo è stato collaudato sulla VM con Mininet, Open vSwitch e Ryu. I tre scenari verificati mostrano il cambio dopo un allarme, il ritorno al classico per batteria dichiarata bassa e il blocco con servizio ibrido spento. La prima campagna comparativa ha dato l'esito previsto in **120 prove su 120**. [Collaudo dei tre scenari](crypto/results/scenarios-vm-2026-12-04/verification.json).
 
 - [Codice crittografico e istruzioni](crypto/README.md).
+- [Avvio e collaudo dalla copia integrata](crypto/README.md#avvio-dalla-copia-integrata).
 - [Contratto QSNO ↔ helper v1](docs/CONTRATTO_QSNO_HELPER_V1.md) e [messaggi di esempio](contracts/qsno-helper-v1.examples.json).
 - [Risultati originali verificati del 18 novembre](crypto/results/verified-2026-11-18/README.md): 90 esecuzioni di benchmark, 270 misure e report Mininet.
 - [Valutazione sperimentale, con metodo, grafici e dati](docs/RISULTATI_CAMPAGNA_MININET.md).
 - [Quadro iniziale del progetto e divisione del lavoro](docs/QUADRO_PROGETTO_E_REPORT.md).
 - [Piano fino all'esame](docs/PIANO_PROGETTO_GENNAIO_2027.md).
+- [Avvio e uso della demo interattiva 3D](demo/README.md).
+- [Progettazione dell'interfaccia 3D e dei quattro scenari](docs/INTERFACCIA_E_SCENARI_QSNO.md).
 - [Bozza di aggiornamento al docente, 7 dicembre](docs/REPORT_2026-12-07.md).
 
 Il ramo di sviluppo della parte crittografica è `feature/crypto-integration`. La rete del collaboratore è sul ramo `feature/sdn-infrastructure` e il controllo integrato usa la revisione fissata nelle istruzioni crittografiche. L'integrazione comune avviene su `develop` dopo la revisione delle modifiche.
