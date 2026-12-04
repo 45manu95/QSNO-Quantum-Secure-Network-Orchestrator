@@ -1,0 +1,187 @@
+const assert = require("node:assert/strict");
+const { readFile } = require("node:fs/promises");
+const { chromium } = require("playwright");
+
+const origin = process.env.QSNO_DEMO_URL;
+assert(origin, "L’indirizzo della demo estratta è richiesto.");
+const executablePath = process.env.QSNO_CHROMIUM_PATH;
+
+async function main() {
+  const browser = await chromium.launch({
+    ...(executablePath ? { executablePath } : { channel: "chromium" }),
+    headless: true,
+    args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+  });
+  try {
+    const errors = [];
+    const external = [];
+    const page = await browser.newPage({ viewport: { width: 1440, height: 930 }, acceptDownloads: true });
+    page.on("pageerror", error => errors.push(error.message));
+    await page.route("**/*", route => {
+      if (new URL(route.request().url()).origin === origin) return route.continue();
+      external.push(route.request().url());
+      return route.abort();
+    });
+    await page.goto(origin);
+    await page.locator("#canvas-host canvas").waitFor();
+    assert.equal(await page.locator("#view-3d").getAttribute("aria-pressed"), "true");
+    const surface = await page.locator("#canvas-host canvas").evaluate(canvas => {
+      const rect = canvas.getBoundingClientRect();
+      return { w: rect.width, h: rect.height, webgl: Boolean(canvas.getContext("webgl2")) };
+    });
+    assert(surface.w > 650 && surface.h > 300 && surface.webgl);
+    const client = name => page.locator(".client-card").filter({ hasText: name });
+    const state = name => client(name).locator(".client-status").innerText();
+    const step = name => page.getByRole("button", { name, exact: true }).click();
+    const clock = () => page.locator("#clock").innerText();
+    assert.equal(await state("Sensore IoT"), "Classico");
+    await page.waitForTimeout(250);
+    const iotLabel = page.locator(".node-label").filter({ hasText: "Sensore IoT" });
+    const original = await iotLabel.boundingBox();
+    const area = await page.locator("#canvas-host canvas").boundingBox();
+    await page.mouse.move(area.x + area.width * 0.53, area.y + area.height * 0.45);
+    await page.mouse.down();
+    await page.mouse.move(area.x + area.width * 0.64, area.y + area.height * 0.50, { steps: 10 });
+    await page.mouse.up();
+    await page.waitForFunction(x => {
+      const label = document.querySelector('.node-label[data-tone="classic"]');
+      return Math.abs(label.getBoundingClientRect().x - x) > 10;
+    }, original.x);
+    await step("Ripristina vista");
+    await page.waitForFunction(x => {
+      const label = document.querySelector('.node-label[data-tone="classic"]');
+      return Math.abs(label.getBoundingClientRect().x - x) < 3;
+    }, original.x);
+
+    await step("Allarme");
+    assert.match(await page.locator("#observation-title").innerText(), /allarme per il sensore/i);
+    await step("Canale TLS");
+    assert.equal(await state("Sensore IoT"), "In collegamento");
+    await step("Prima risposta");
+    assert.equal(await state("Sensore IoT"), "Ibrido");
+    assert.equal(await state("Drone"), "Classico");
+    await page.getByText("Dettagli della prova", { exact: true }).click();
+    assert.match(await page.locator("#evidence-fields").innerText(), /X25519MLKEM768/);
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: /Scarica il rapporto/ }).click()]);
+    assert.equal(JSON.parse(await readFile(await download.path(), "utf8")).scenario, "transition");
+
+    await page.getByRole("button", { name: /Batteria del drone/ }).click();
+    assert.equal(await state("Drone"), "Ibrido");
+    assert.match(await client("Drone").innerText(), /Batteria 80%/);
+    await step("In attesa");
+    assert.match(await client("Drone").innerText(), /In attesa di conferma.*Batteria 25%/);
+    assert.equal(await state("Drone"), "Ibrido");
+    await step("Secondo campione");
+    assert.match(await page.locator("#observation-proof").innerText(), /10,021 s/);
+    await step("Prima risposta");
+    assert.equal(await state("Drone"), "Classico");
+    assert.equal(await state("Sensore IoT"), "Classico");
+    await step("Ricomincia");
+    const start = await clock();
+    await page.locator("#speed").selectOption("2");
+    await step("Riproduci");
+    await page.waitForTimeout(480);
+    assert.notEqual(await clock(), start);
+    await step("Pausa");
+    const paused = await clock();
+    await page.waitForTimeout(300);
+    assert.equal(await clock(), paused);
+    await page.locator("#position").focus();
+    await page.keyboard.press("End");
+    assert.equal(await state("Drone"), "Classico");
+    assert.match(await page.locator("#observation-title").innerText(), /Sensore IoT resta connesso/i);
+
+    await page.getByRole("button", { name: /Ibrido indisponibile/ }).click();
+    await step("Sensore bloccato");
+    assert.equal(await state("Sensore IoT"), "Bloccato");
+    assert.equal(await state("Drone"), "Classico");
+    await page.locator(".node-label").filter({ hasText: "Switch" }).click();
+    assert.equal(await page.locator("#node-title").innerText(), "Switch");
+    await step("Schema");
+    assert.equal(await page.locator("#flat-map").isVisible(), true);
+    assert.equal(await state("Sensore IoT"), "Bloccato");
+    await step("3D");
+    assert.equal(await page.locator("#canvas-host canvas").isVisible(), true);
+
+    await page.getByRole("button", { name: /Prova libera/ }).click();
+    assert.equal(await page.locator("#origin-label").innerText(), "Simulazione della policy");
+    assert.equal(await page.locator("#playback").isVisible(), false);
+    async function submit(expected) {
+      const request = page.waitForResponse(response => response.url().endsWith("/api/policy"));
+      await step("Prova i parametri");
+      assert.equal((await request).status(), 200);
+      await page.waitForFunction(value => document.querySelector("#prediction-title").textContent === value, expected);
+    }
+    await submit("Classico richiesto");
+    await page.locator("#preview-event").selectOption("high");
+    await submit("Ibrido richiesto");
+    assert.equal(await page.locator("#preview-alarm").innerText(), "Allarme attivo");
+    await page.locator("#preview-event").selectOption("low");
+    await submit("Ibrido richiesto");
+    await page.getByText("Capacità e disponibilità del servizio", { exact: true }).click();
+    await page.locator("#preview-service").uncheck();
+    assert.equal(await page.locator("#prediction-title").innerText(), "Esito previsto");
+    assert.equal(await page.locator("#preview-alarm").innerText(), "Allarme attivo");
+    await submit("Connessione bloccata");
+    assert.match(await page.locator("#prediction-reason").innerText(), /servizio ibrido è spento/);
+    await page.locator("#preview-service").check();
+    await page.locator("#preview-capability").uncheck();
+    await submit("Connessione bloccata");
+    assert.match(await page.locator("#prediction-reason").innerText(), /dispositivo non supporta/);
+    const resetResponse = page.waitForResponse(response => response.url().endsWith("/api/policy"));
+    await step("Azzera allarme");
+    assert.equal((await resetResponse).status(), 200);
+    await page.waitForFunction(() => document.querySelector("#prediction-title").textContent === "Classico richiesto");
+    assert.equal(await page.locator("#preview-alarm").innerText(), "Allarme assente");
+    await page.locator("#preview-capability").check();
+    await page.locator("#preview-target").selectOption("drone");
+    function battery(value) {
+      return page.locator("#preview-battery").evaluate((input, n) => {
+        input.value = String(n);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }, value);
+    }
+    await battery(30);
+    await submit("Ibrido richiesto");
+    await battery(29);
+    assert.equal(await page.locator("#prediction-title").innerText(), "Esito previsto");
+    await submit("Classico richiesto");
+    await page.locator("#preview-minimum").selectOption("HYBRID");
+    await submit("Ibrido richiesto");
+    await step("Ricomincia");
+    assert.equal(await page.locator("#prediction-title").innerText(), "Esito previsto");
+    assert.equal(await page.locator("#preview-target").inputValue(), "iot");
+    assert.equal(await page.locator("#preview-battery").inputValue(), "25");
+    await page.getByRole("button", { name: /Allarme sul sensore/ }).click();
+    assert.equal(await page.locator("#origin-label").innerText(), "Registrazione Mininet");
+    assert.equal(await page.locator("#playback").isVisible(), true);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(external, []);
+
+    const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+    await mobile.goto(origin);
+    assert.equal(await mobile.locator("#flat-map").isVisible(), true);
+    await mobile.getByRole("button", { name: /Batteria del drone/ }).click();
+    await mobile.getByRole("button", { name: "In attesa", exact: true }).click();
+    assert.match(await mobile.locator("#observation-title").innerText(), /resta sull’ibrido/);
+    assert(await mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+
+    const fallback = await browser.newPage();
+    await fallback.addInitScript(() => {
+      const originalContext = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function(kind, ...args) {
+        return kind === "webgl2" ? null : originalContext.call(this, kind, ...args);
+      };
+    });
+    await fallback.goto(origin);
+    assert.equal(await fallback.locator("#flat-map").isVisible(), true);
+    assert.equal(await fallback.locator("#view-3d").isDisabled(), true);
+    await fallback.getByRole("button", { name: "Prima risposta", exact: true }).click();
+    assert.match(await fallback.locator("#observation-title").innerText(), /conferma il primo messaggio/);
+    console.log("Tre replay, 3D, tastiera, vista alternativa, rapporti e prova libera verificati in Chrome senza traffico verso Internet.");
+  } finally {
+    await browser.close();
+  }
+}
+
+main().catch(error => { console.error(error); process.exitCode = 1; });
