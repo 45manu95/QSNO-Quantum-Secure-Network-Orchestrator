@@ -42,4 +42,8 @@ L'archivio include la pagina compilata, i rapporti dei tre scenari e i moduli or
 
 **Registrazione Mininet** indica eventi osservati sulla VM. L'orologio mostra gli istanti dei log, mentre il ritmo della riproduzione rende visibili i passaggi ravvicinati. **Simulazione della policy** indica il profilo richiesto e l'esito previsto in base ai parametri dichiarati. Il comportamento nel tempo, inclusa l'attesa della seconda lettura di batteria, è visibile nel replay registrato.
 
-La prima verifica è stata eseguita in Chrome sul Mac, anche con schermo stretto, movimento ridotto e WebGL indisponibile. La prova in aula e la verifica su Windows fanno parte del collaudo di consegna. [Specifica e criteri di verifica](../docs/INTERFACCIA_E_SCENARI_QSNO.md).
+## Collaudo su GitHub
+
+Il controllo della pull request verso `develop` esegue i test Python, compila il browser e apre il pacchetto estratto su Windows, macOS e Linux. Chromium verifica i tre replay, i controlli 3D e 2D, il rapporto scaricabile e gli esiti della prova libera. Il pacchetto riuscito è disponibile tra gli artefatti del relativo controllo GitHub Actions.
+
+Le prove di rete con TLS, Ryu e Open vSwitch si eseguono sulla VM Mininet. I replay del pacchetto provengono dai tre rapporti della revisione sperimentale registrata. [Specifica e criteri di verifica](../docs/INTERFACCIA_E_SCENARI_QSNO.md).
