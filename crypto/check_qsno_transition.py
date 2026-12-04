@@ -93,34 +93,50 @@ def wait_for_acks(path, profile, count, after_ns=0):
     return wait_until(enough, f"{count} ACK {profile} in {path.name}")
 
 
-def event(target, severity, policy_id):
+def event(target, severity, policy_id, **telemetry):
     return json.dumps({"target_id": target, "severity": severity, "event_id": policy_id,
-                       "source": "qsno-scenario", "timestamp": datetime.now(timezone.utc).isoformat()})
+                       "source": "qsno-scenario", "timestamp": datetime.now(timezone.utc).isoformat(),
+                       **telemetry})
+
+
+def verify_profile_switch(path, decision, previous_profile, new_profile):
+    acks = wait_for_acks(path, new_profile, 3, decision["event_received_monotonic_ns"])
+    first = acks[0]
+    events = read_events(path)
+    transitions = [entry for entry in events if entry["event"] == "profile_switch"]
+    previous = next(entry for entry in reversed(events)
+                    if entry["event"] == "ack" and entry["profile"] == previous_profile)
+    if (len(transitions) != 1
+        or first["source"] != "policy"
+        or any(first[key] != decision[key] for key in ("run_id", "target_id", "policy_id", "policy_version"))
+        or first["observed_group"] != PROFILES[new_profile.lower()]["group"]
+        or previous["observed_group"] != PROFILES[previous_profile.lower()]["group"]
+        or first["connection_id"] == previous["connection_id"]
+        or first["sequence"] <= previous["sequence"]
+        or first["monotonic_ns"] < previous["monotonic_ns"]
+        or transitions[0]["previous_ack_ns"] != previous["monotonic_ns"]
+        or transitions[0]["monotonic_ns"] != first["monotonic_ns"]
+        or any(ack["connection_id"] != first["connection_id"] for ack in acks)):
+        raise RuntimeError("I log di {} non confermano il cambio di profilo con continuità di sequenza."
+                           .format(decision["target_id"]))
+    return previous, first, len(acks)
+
+
+def verify_continuity(path, profile, before):
+    after = wait_for_acks(path, profile, 2, time.monotonic_ns())
+    connection = before[0]["connection_id"]
+    if (len({ack["connection_id"] for ack in before + after}) != 1
+            or any(ack["observed_group"] != PROFILES[profile.lower()]["group"] for ack in before + after)
+            or after[0]["sequence"] <= before[-1]["sequence"]):
+        raise RuntimeError("Il client {} non ha continuato sulla stessa connessione.".format(before[0]["target_id"]))
+    return {"connection_id": connection, "before": before[-1], "after": after[0]}
 
 
 def verify_iot_switch(path, alarm, injected_ns, baseline_count):
     received_ns = alarm["event_received_monotonic_ns"]
-    iot_after = wait_for_acks(path, "HYBRID", 3, received_ns)
-    first = iot_after[0]
-    events = read_events(path)
-    transitions = [entry for entry in events if entry["event"] == "profile_switch"]
-    classic_acks = [entry for entry in events
-                    if entry["event"] == "ack" and entry["profile"] == "CLASSIC"]
-    last_classic = classic_acks[-1]
-    if (len(transitions) != 1
-        or first["source"] != "policy"
-        or any(first[key] != alarm[key] for key in ("run_id", "target_id", "policy_id", "policy_version"))
-        or first["observed_group"] != PROFILES["hybrid"]["group"]
-        or last_classic["observed_group"] != PROFILES["classic"]["group"]
-        or first["connection_id"] == last_classic["connection_id"]
-        or first["sequence"] <= last_classic["sequence"]
-        or first["monotonic_ns"] < last_classic["monotonic_ns"]
-        or transitions[0]["previous_ack_ns"] != last_classic["monotonic_ns"]
-        or transitions[0]["monotonic_ns"] != first["monotonic_ns"]
-        or any(ack["connection_id"] != first["connection_id"] for ack in iot_after)):
-        raise RuntimeError("I log dell'IoT non confermano un cambio di profilo con continuità di sequenza.")
+    last_classic, first, count = verify_profile_switch(path, alarm, "CLASSIC", "HYBRID")
     return {"classic_acks_before_alarm": baseline_count,
-            "hybrid_acks_after_alarm": len(iot_after),
+            "hybrid_acks_after_alarm": count,
             "last_classic_ack": last_classic, "first_hybrid_ack": first,
             "event_received_monotonic_ns": received_ns,
             "event_to_first_hybrid_ack_ms": (first["monotonic_ns"] - received_ns) / 1e6,
@@ -150,21 +166,74 @@ def verify_blocked_iot(alarm, call, failures):
     return state
 
 
-def verify_scenario(output, run_id, profile, process_events, block, send, call, probe, report):
+def verify_decision(report, result, target, expected_outcome, action):
+    report["decisions"].append(result)
+    if (result.get("target_id"), result.get("sdn"), result.get("sdn_action"),
+        result.get("outcome")) != (target, "RULE_VERIFIED", action, expected_outcome):
+        raise RuntimeError("Decisione non confermata: " + json.dumps(result))
+
+
+def verify_battery_drop(output, drive, report):
+    iot_path = output / "iot-events.jsonl"
+    drone_path = output / "drone-events.jsonl"
+    initial_battery, low_battery, stability_seconds = 80, 25, 10
+    report["battery_test"] = {"initial_battery_pct": initial_battery, "low_battery_pct": low_battery,
+                              "stability_seconds": stability_seconds}
+    iot_start, = drive("iot", [event("iot", "low", "iot-start")])
+    verify_decision(report, iot_start, "iot", "CLASSIC_ACTIVE", "unblock")
+
+    def samples():
+        yield event("drone", "low", "drone-start")
+        for sample in ("drone-battery-low", "drone-battery-confirmed"):
+            yield event("drone", "telemetry", sample, battery_pct=low_battery, network="nominal")
+
+    drone = drive("drone", samples(), battery=initial_battery, stability_seconds=stability_seconds)
+    initial = next(drone)
+    verify_decision(report, initial, "drone", "HYBRID_ACTIVE", "block")
+    iot_before = wait_for_acks(iot_path, "CLASSIC", 3)
+    hybrid_before = wait_for_acks(drone_path, "HYBRID", 3)
+
+    pending = next(drone)
+    report["decisions"].append(pending)
+    if (pending.get("event_status") != "PENDING" or pending["reason"] != "low_battery"
+            or pending["desired_profile"] != "CLASSIC" or pending["sdn_action"] != "keep"
+            or pending["helper_requested"] is not False or pending["policy_version"] != initial["policy_version"]
+            or pending["battery_pct"] != low_battery or pending["network"] != "nominal"):
+        raise RuntimeError("Il primo campione non risulta in attesa di conferma.")
+    pending_ns = pending["event_received_monotonic_ns"]
+    still_hybrid = wait_for_acks(drone_path, "HYBRID", 1, pending_ns)[0]
+    stable_at_ns = pending_ns + stability_seconds * 1_000_000_000
+    qsno_campaign.wait_for_instant(stable_at_ns)
+
+    confirmed = next(drone)
+    verify_decision(report, confirmed, "drone", "CLASSIC_ACTIVE", "unblock")
+    confirmed_ns = confirmed["event_received_monotonic_ns"]
+    if (confirmed_ns < stable_at_ns or confirmed["event_status"] != "PROCESSED" or confirmed["reason"] != "low_battery"
+            or confirmed["battery_pct"] != low_battery or confirmed["network"] != "nominal"
+            or confirmed["alarm_active"] or confirmed["policy_version"] != initial["policy_version"] + 1):
+        raise RuntimeError("Il cambio non rispetta la finestra di stabilizzazione della batteria.")
+    last, first, count = verify_profile_switch(drone_path, confirmed, "HYBRID", "CLASSIC")
+    if (len({ack["connection_id"] for ack in (*hybrid_before, still_hybrid, last)}) != 1
+            or not pending_ns < still_hybrid["monotonic_ns"] < confirmed_ns):
+        raise RuntimeError("Il drone non risulta sull'ibrido durante l'attesa.")
+    report["drone"] = {
+        "hybrid_ack_before_first_sample": hybrid_before[-1],
+        "hybrid_ack_while_pending": still_hybrid,
+        "last_hybrid_ack": last,
+        "first_classic_ack": first,
+        "classic_acks_after_confirmation": count,
+        "sample_interval_ms": (confirmed_ns - pending_ns) / 1e6,
+        "event_to_first_classic_ack_ms": (first["monotonic_ns"] - confirmed_ns) / 1e6,
+        "ack_gap_ms": (first["monotonic_ns"] - last["monotonic_ns"]) / 1e6,
+    }
+    report["iot"] = verify_continuity(iot_path, "CLASSIC", iot_before)
+
+
+def verify_alarm_scenario(output, run_id, drive, call, probe, report):
     paths = {target: output / (target + "-events.jsonl") for target in ("iot", "drone")}
 
-    def drive(target, events):
-        return process_events(events, run_id, target, CAPABILITIES, CAPABILITIES,
-                              block, send, battery=25, network=profile)
-
-    def verify_decision(result, target, expected_outcome, action):
-        report["decisions"].append(result)
-        if (result.get("target_id"), result.get("sdn"), result.get("sdn_action"),
-            result.get("outcome")) != (target, "RULE_VERIFIED", action, expected_outcome):
-            raise RuntimeError("Decisione non confermata: " + json.dumps(result))
-
     drone_start, = drive("drone", [event("drone", "low", "drone-start")])
-    verify_decision(drone_start, "drone", "CLASSIC_ACTIVE", "unblock")
+    verify_decision(report, drone_start, "drone", "CLASSIC_ACTIVE", "unblock")
 
     def iot_events():
         yield event("iot", "low", "iot-start")
@@ -174,13 +243,13 @@ def verify_scenario(output, run_id, profile, process_events, block, send, call, 
 
     iot = drive("iot", iot_events())
     iot_start = next(iot)
-    verify_decision(iot_start, "iot", "CLASSIC_ACTIVE", "unblock")
+    verify_decision(report, iot_start, "iot", "CLASSIC_ACTIVE", "unblock")
     iot_before = wait_for_acks(paths["iot"], "CLASSIC", 3)
     drone_before = wait_for_acks(paths["drone"], "CLASSIC", 3)
 
     alarm = next(iot)
     hybrid_unavailable = report["scenario"] == "hybrid-unavailable"
-    verify_decision(alarm, "iot", "BLOCKED" if hybrid_unavailable else "HYBRID_ACTIVE", "block")
+    verify_decision(report, alarm, "iot", "BLOCKED" if hybrid_unavailable else "HYBRID_ACTIVE", "block")
     received_ns = alarm.get("event_received_monotonic_ns")
     if (alarm.get("event_status") != "PROCESSED" or alarm.get("severity") != "high"
             or alarm.get("run_id") != run_id or type(received_ns) is not int
@@ -203,14 +272,7 @@ def verify_scenario(output, run_id, profile, process_events, block, send, call, 
         if not report["iot_classic_probe"]["verified"]:
             raise RuntimeError("Il nuovo tentativo TCP classico dell'IoT non risulta bloccato.")
     # Observe the drone after the IoT outcome and the optional blocked-port check.
-    drone_after = wait_for_acks(paths["drone"], "CLASSIC", 2, time.monotonic_ns())
-    drone_id = drone_before[0]["connection_id"]
-    if (len({ack["connection_id"] for ack in drone_before + drone_after}) != 1
-            or any(ack["observed_group"] != PROFILES["classic"]["group"]
-                   for ack in drone_before + drone_after)
-            or drone_after[0]["sequence"] <= drone_before[-1]["sequence"]):
-        raise RuntimeError("Il drone non ha continuato sulla stessa connessione.")
-    report["drone"] = {"connection_id": drone_id, "before": drone_before[-1], "after": drone_after[0]}
+    report["drone"] = verify_continuity(paths["drone"], "CLASSIC", drone_before)
     if hybrid_unavailable:
         events = read_events(paths["iot"])
         if any(entry["event"] == "profile_switch" or
@@ -355,11 +417,16 @@ def run_components(args, output, binary, risk_events, helper_status, report, sta
         return {"result": result, "drop_packets_before": before, "drop_packets_after": after,
                 "verified": result == "QSNO_TIMEOUT" and after > before}
 
+    def drive(target, events, *, battery=25, **options):
+        return risk_events.process_events(events, run_id, target, CAPABILITIES, CAPABILITIES,
+                                          block, send, battery=battery, network=args.profile, **options)
+
     if args.strategy:
         qsno_campaign.run_cell(args, run_id, risk_events.process_events, event, block, send, read_events, report)
+    elif args.scenario == "battery-drop":
+        verify_battery_drop(output, drive, report)
     else:
-        verify_scenario(output, run_id, args.profile, risk_events.process_events, block, send, call,
-                        probe if network is not None else None, report)
+        verify_alarm_scenario(output, run_id, drive, call, probe if network is not None else None, report)
 
 
 def run(args):
@@ -442,7 +509,7 @@ def run(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=("loopback", "mininet"), required=True)
-    parser.add_argument("--scenario", choices=("transition", "hybrid-unavailable"), default="transition")
+    parser.add_argument("--scenario", choices=("transition", "hybrid-unavailable", "battery-drop"), default="transition")
     parser.add_argument("--strategy", choices=qsno_campaign.STRATEGIES)
     parser.add_argument("--target", choices=qsno_campaign.TARGETS, default="iot")
     parser.add_argument("--matrix", action="store_true", help="Esegue tutte le combinazioni della campagna.")
@@ -469,7 +536,9 @@ def main():
     if args.matrix and args.strategy:
         parser.error("--matrix include tutte le strategie.")
     if (args.matrix or args.strategy) and args.scenario != "transition":
-        parser.error("La campagna richiede entrambi i servizi TLS disponibili.")
+        parser.error("La campagna richiede --scenario transition.")
+    if args.scenario == "battery-drop" and args.profile != "nominal":
+        parser.error("Lo scenario batteria richiede la rete nominale per avviare il drone sull'ibrido.")
     if args.repeats < 1:
         parser.error("Sono richieste almeno una ripetizione per combinazione.")
     try:
