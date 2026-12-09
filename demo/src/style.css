@@ -162,10 +162,10 @@ h1 { font-size: clamp(30px, 3.2vw, 45px); letter-spacing: -0.045em; line-height:
 .swatch.control { height: 0; border-top: 2px dashed var(--gold); border-radius: 0; }
 .swatch.alert { height: 0; border-top: 2px dashed #f6a0df; border-radius: 0; }
 
-.incident { margin-top: 15px; }
+.incident { border-top: 1px solid var(--line); background: var(--panel-deep); }
 .incident-actions { display: flex; flex-wrap: wrap; gap: 7px; }
 .incident-steps {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 7px;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 7px;
   padding: 1px 15px 10px;
 }
 .incident-steps button {

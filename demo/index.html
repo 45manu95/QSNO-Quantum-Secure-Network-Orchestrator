@@ -57,6 +57,20 @@
             <li><i class="swatch control"></i> Controllo</li>
             <li id="ids-legend" hidden><i class="swatch alert"></i> Avviso IDS</li>
           </ul>
+          <section class="incident" id="incident" aria-labelledby="incident-title" hidden>
+            <div class="panel-head">
+              <div>
+                <h2 id="incident-title">Percorso dell’incidente</h2>
+                <p>Tempi dal log della VM. Seleziona un passaggio per vederlo sulla mappa.</p>
+              </div>
+              <div class="incident-actions">
+                <button type="button" id="incident-play" class="quiet" disabled>Rivedi la sequenza</button>
+                <button type="button" id="incident-live" class="quiet" hidden>Torna agli eventi correnti</button>
+              </div>
+            </div>
+            <div id="incident-steps" class="incident-steps" role="group" aria-label="Passaggi osservati"></div>
+            <p id="incident-detail" class="incident-detail" aria-live="polite"></p>
+          </section>
         </section>
 
         <aside class="panel inspector" id="recording-inspector" aria-labelledby="observation-title">
@@ -173,21 +187,6 @@
           <p class="preview-node" id="live-node"></p>
         </aside>
       </div>
-
-      <section class="panel incident" id="incident" aria-labelledby="incident-title" hidden>
-        <div class="panel-head">
-          <div>
-            <h2 id="incident-title">Percorso dell’incidente</h2>
-            <p>Tempi dal log della VM. Seleziona un passaggio per vederlo sulla mappa.</p>
-          </div>
-          <div class="incident-actions">
-            <button type="button" id="incident-play" class="quiet" disabled>Rivedi la sequenza</button>
-            <button type="button" id="incident-live" class="quiet" hidden>Torna agli eventi correnti</button>
-          </div>
-        </div>
-        <div id="incident-steps" class="incident-steps" role="group" aria-label="Passaggi osservati"></div>
-        <p id="incident-detail" class="incident-detail" aria-live="polite"></p>
-      </section>
 
       <section class="panel playback" id="playback" aria-labelledby="playback-title">
         <div class="panel-head playback-head">
