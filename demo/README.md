@@ -41,6 +41,12 @@ Con Suricata installato sulla VM, selezionare **Avviso Suricata**. La prova avvi
 
 La sequenza distingue l'avviso del sensore, la ricezione da parte di QSNO e la risposta verificata. Il rapporto registra ID della regola, flusso, interfaccia e versione di Suricata, oltre agli intervalli dal marcatore all'avviso e dall'avviso al primo ACK ibrido. La prova valuta la catena di risposta a un indicatore noto. Il modello di rischio quantistico resta la motivazione per la scelta del profilo TLS.
 
+### Seguire l'incidente sulla mappa
+
+Per una prova di allarme, **Percorso dell’incidente** mostra i passaggi osservati. La traccia rosa collega il punto di osservazione, Suricata e QSNO quando il run usa l'IDS. La barriera rossa sul canale classico rimane visibile quando si apre il canale ibrido. La risposta del drone viene mostrata come continuità solo se appartiene alla connessione osservata prima dell'allarme.
+
+Selezionare un passaggio per rivedere lo stato della rete in quell'istante. **Rivedi la sequenza** presenta le fasi a un ritmo leggibile e conserva i tempi misurati sui pulsanti. **Torna agli eventi correnti** torna all'ultimo stato ricevuto dalla VM. **Segui gli eventi** sposta la camera 3D verso la fase selezionata. Trascinare la mappa restituisce il controllo manuale. La vista **Schema** mantiene il percorso e i dettagli con movimento ridotto.
+
 ## Preparare la copia offline per l'esame
 
 Dalla copia integrata, subito dopo aver costruito la pagina, esportare un nuovo archivio.

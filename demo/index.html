@@ -40,6 +40,7 @@
                 <button type="button" id="view-3d" aria-pressed="true">3D</button>
                 <button type="button" id="view-2d" aria-pressed="false">Schema</button>
               </div>
+              <button type="button" id="follow-camera" class="quiet" aria-pressed="false">Segui gli eventi</button>
               <button type="button" id="reset-camera" class="quiet" title="Ripristina vista">Ripristina vista</button>
             </div>
           </div>
@@ -54,6 +55,7 @@
             <li><i class="swatch hybrid"></i> Ibrido</li>
             <li><i class="swatch blocked"></i> Blocco</li>
             <li><i class="swatch control"></i> Controllo</li>
+            <li id="ids-legend" hidden><i class="swatch alert"></i> Avviso IDS</li>
           </ul>
         </section>
 
@@ -171,6 +173,21 @@
           <p class="preview-node" id="live-node"></p>
         </aside>
       </div>
+
+      <section class="panel incident" id="incident" aria-labelledby="incident-title" hidden>
+        <div class="panel-head">
+          <div>
+            <h2 id="incident-title">Percorso dell’incidente</h2>
+            <p>Tempi dal log della VM. Seleziona un passaggio per vederlo sulla mappa.</p>
+          </div>
+          <div class="incident-actions">
+            <button type="button" id="incident-play" class="quiet" disabled>Rivedi la sequenza</button>
+            <button type="button" id="incident-live" class="quiet" hidden>Torna agli eventi correnti</button>
+          </div>
+        </div>
+        <div id="incident-steps" class="incident-steps" role="group" aria-label="Passaggi osservati"></div>
+        <p id="incident-detail" class="incident-detail" aria-live="polite"></p>
+      </section>
 
       <section class="panel playback" id="playback" aria-labelledby="playback-title">
         <div class="panel-head playback-head">

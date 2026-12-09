@@ -55,6 +55,14 @@ async function main() {
 
     await step("Allarme");
     assert.match(await page.locator("#observation-title").innerText(), /allarme per il sensore/i);
+    await step("Segui gli eventi");
+    await step("Blocco classico");
+    await page.waitForFunction(x => {
+      const label = [...document.querySelectorAll(".node-label")].find(node => node.textContent === "Sensore IoT");
+      return Math.abs(label.getBoundingClientRect().x - x) > 10;
+    }, original.x);
+    await step("Ripristina vista");
+    assert.equal(await page.locator("#follow-camera").getAttribute("aria-pressed"), "false");
     await step("Canale TLS");
     assert.equal(await state("Sensore IoT"), "In collegamento");
     await step("Prima risposta");
@@ -166,15 +174,27 @@ async function main() {
     // Exercise the browser's live controls with controlled observations.
     const live = await browser.newPage({ reducedMotion: "reduce" });
     const id = "0123456789abcdef";
+    const alertId = "suricata-1004201-10";
+    const initialIoT = { kind: "ack", target_id: "iot", elapsed_ms: 10, group: "X25519", profile: "CLASSIC",
+      sequence: 1, connection_id: "iot-classic", first_on_connection: true, policy_id: "iot-start", policy_version: 1 };
+    const initialDrone = { ...initialIoT, target_id: "drone", elapsed_ms: 15, connection_id: "drone-classic" };
+    const opened = { kind: "channel_opened", target_id: "iot", elapsed_ms: 120, group: "X25519MLKEM768",
+      profile: "HYBRID", connection_id: "iot-hybrid", policy_id: alertId, policy_version: 2 };
     let active = null;
     await live.route("**/api/live", route => route.fulfill({ json: { available: true, run: active } }));
     await live.route("**/api/live/run", route => {
       assert.deepEqual(route.request().postDataJSON(), { scenario: "ids-alert", profile: "degraded" });
       active = { id, scenario: "ids-alert", profile: "degraded", status: "running", report: false, error: null,
         events: [
-          { kind: "ids_alert", target_id: "iot", elapsed_ms: 65, engine: "Suricata", signature_id: 1004201 },
-          { kind: "input", target_id: "iot", elapsed_ms: 67, severity: "high", source: "suricata" },
-          { kind: "rule_verified", target_id: "iot", elapsed_ms: 100, action: "block" },
+          { kind: "decision", target_id: "iot", elapsed_ms: 3, desired_profile: "CLASSIC", event_status: "PROCESSED" },
+          { kind: "decision", target_id: "drone", elapsed_ms: 5, desired_profile: "CLASSIC", event_status: "PROCESSED" },
+          initialIoT, initialDrone,
+          { kind: "ids_alert", target_id: "iot", elapsed_ms: 65, engine: "Suricata", signature_id: 1004201, event_id: alertId },
+          { kind: "input", target_id: "iot", elapsed_ms: 67, severity: "high", source: "suricata", event_id: alertId },
+          { kind: "decision", target_id: "iot", elapsed_ms: 90, desired_profile: "HYBRID",
+            reason: "high_risk", event_status: "PROCESSED" },
+          { kind: "rule_verified", target_id: "iot", elapsed_ms: 100, action: "block" }, opened,
+          { ...opened, kind: "ack", elapsed_ms: 130, sequence: 3, first_on_connection: true, connection_id: "unrelated" },
         ] };
       return route.fulfill({ status: 202, json: { id } });
     });
@@ -189,17 +209,35 @@ async function main() {
     assert.equal(await live.getByText("Suricata · Regola 1004201 · Segnale di laboratorio osservato").isVisible(), true);
     assert.equal(await live.getByText("Sensore IoT · QSNO riceve l’allarme da Suricata").isVisible(), true);
     assert.equal(await live.locator("#live-start").isDisabled(), true);
+    assert.equal(await live.getByRole("button", { name: "Suricata", exact: true }).isVisible(), true);
+    assert.equal(await live.locator("#follow-camera").isVisible(), false);
+    assert.equal(await live.locator('#incident-steps button[data-frame="response"]').count(), 0);
     active = { ...active, status: "complete", report: true, events: [
       ...active.events,
-      { kind: "decision", target_id: "iot", elapsed_ms: 90, desired_profile: "HYBRID",
-        reason: "high_risk", event_status: "PROCESSED" },
-      { kind: "ack", target_id: "iot", elapsed_ms: 140, group: "X25519MLKEM768",
-        profile: "HYBRID", sequence: 4, connection_id: "hybrid", first_on_connection: true },
+      { ...opened, kind: "ack", elapsed_ms: 140, sequence: 4, first_on_connection: true },
+      { ...initialDrone, elapsed_ms: 160, sequence: 5, first_on_connection: false, connection_id: "different-drone" },
+      { ...initialDrone, elapsed_ms: 180, sequence: 6, first_on_connection: false },
     ] };
     await live.getByText("Prova verificata", { exact: true }).waitFor();
     assert.match(await live.locator("#live-node").innerText(), /X25519MLKEM768/);
     const reportLink = live.getByRole("link", { name: "Scarica il nuovo rapporto" });
     assert.equal(await reportLink.getAttribute("href"), "/api/live/report/" + id);
+    assert.deepEqual(await live.locator("#incident-steps button").evaluateAll(buttons => buttons.map(button => button.dataset.frame)),
+      ["baseline", "detection", "alarm", "rule", "opening", "response", "continuity"]);
+    assert.match(await live.locator("#incident-detail").innerText(), /ACK 6/);
+    await live.locator('#incident-steps button[data-frame="response"]').click();
+    assert.match(await live.locator("#incident-detail").innerText(), /messaggio 4.*73 ms/);
+    assert.equal(await live.locator("#origin-label").innerText(), "Registrazione della prova");
+    assert.equal(await live.locator('#flat-map .flat-line[data-block-classic="true"][data-tone="hybrid"]').count(), 1);
+    await live.locator('#incident-steps button[data-frame="baseline"]').click();
+    assert.match(await live.locator("#live-node").innerText(), /Ultimo gruppo osservato X25519$/);
+    await live.getByRole("button", { name: "Rivedi la sequenza", exact: true }).click();
+    await live.locator('#incident-steps button[data-frame="detection"][aria-current="step"]').waitFor();
+    await live.locator("#incident-play").click();
+    assert.equal(await live.locator("#incident-play").innerText(), "Rivedi la sequenza");
+    await live.getByRole("button", { name: "Torna agli eventi correnti" }).click();
+    assert.equal(await live.locator("#origin-label").innerText(), "Mininet in diretta");
+    assert.match(await live.locator("#live-node").innerText(), /X25519MLKEM768/);
 
     const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
     await mobile.goto(origin);

@@ -3,10 +3,12 @@ import {
   clients, formatMs, formatSeconds, newNetwork, nodes, observe, playbackPositions,
   profileName, recordedTime, scenarios, stepsFor,
 } from "./replay";
-import type { Client, ClientState, NodeId, Scenario } from "./replay";
+import type { Client, ClientState, NodeId, ReplayEvent, Scenario } from "./replay";
 import { flatPositions, linkTone, NetworkScene } from "./network-scene";
 import { installPreview } from "./preview";
 import { installLive } from "./live";
+import type { LiveRun } from "./live";
+import { installIncident } from "./incident";
 
 function get<T extends HTMLElement = HTMLElement>(id: string) {
   const element = document.getElementById(id);
@@ -36,6 +38,7 @@ const next = get<HTMLButtonElement>("next");
 const view3d = get<HTMLButtonElement>("view-3d");
 const view2d = get<HTMLButtonElement>("view-2d");
 const resetCamera = get<HTMLButtonElement>("reset-camera");
+const followCamera = get<HTMLButtonElement>("follow-camera");
 const speed = get<HTMLSelectElement>("speed");
 const download = get<HTMLAnchorElement>("download");
 const nodeIds = Object.keys(nodes) as NodeId[];
@@ -56,6 +59,8 @@ const flatLinks = [
   { from: "switch", to: "server", tone: "trunk" },
   { from: "qsno", to: "ryu", tone: "control" },
   { from: "ryu", to: "switch", tone: "control" },
+  { from: "tap", to: "ids", tone: "alert" },
+  { from: "ids", to: "qsno", tone: "alert" },
 ] as const;
 const flatLines = flatLinks.map(link => {
   const line = make("div", "flat-line");
@@ -69,7 +74,7 @@ function layoutFlatMap() {
   const width = stage.clientWidth;
   const height = stage.clientHeight;
   flatLinks.forEach(({ from, to }, index) => {
-    const [x0, y0] = flatPositions[from];
+    const [x0, y0] = from === "tap" ? [31.3, 52.2] : flatPositions[from];
     const [x1, y1] = flatPositions[to];
     const dx = (x1 - x0) * width / 100;
     const dy = (y1 - y0) * height / 100;
@@ -91,6 +96,7 @@ let scene: NetworkScene | undefined;
 let using3d = false;
 let webglAvailable = true;
 let mode: "recording" | "preview" | "live" = "recording";
+let following = false;
 try {
   scene = new NetworkScene(canvasHost, nodeLabels, () => {
     webglAvailable = false;
@@ -109,6 +115,7 @@ function setView(wants3d: boolean) {
   view3d.setAttribute("aria-pressed", String(using3d));
   view2d.setAttribute("aria-pressed", String(!using3d));
   resetCamera.hidden = !using3d;
+  followCamera.hidden = !using3d || reducedMotion.matches;
   drawViewNote();
   layoutFlatMap();
 }
@@ -128,7 +135,43 @@ updateMotionPreference();
 reducedMotion.addEventListener("change", updateMotionPreference);
 view3d.addEventListener("click", () => setView(true));
 view2d.addEventListener("click", () => setView(false));
-resetCamera.addEventListener("click", () => scene?.reset());
+function followEvents(value: boolean) {
+  following = value && !reducedMotion.matches;
+  followCamera.setAttribute("aria-pressed", String(following));
+}
+scene?.onManualCamera(() => followEvents(false));
+followCamera.addEventListener("click", () => {
+  followEvents(!following);
+  if (following) scene?.focus(["iot", "drone", "switch", "server"], 1.03);
+});
+resetCamera.addEventListener("click", () => {
+  followEvents(false);
+  scene?.reset();
+});
+
+function showSensor(visible: boolean) {
+  nodeLabels.ids.hidden = !visible;
+  get("ids-legend").hidden = !visible;
+  for (const line of flatLines.slice(-2)) line.hidden = !visible;
+  scene?.setSensor(visible);
+}
+
+function focusEvent(event: ReplayEvent) {
+  if (!following) return;
+  switch (event.kind) {
+    case "ids_alert":
+      scene?.focus(["ids", event.target_id, "switch"], 1.14);
+      break;
+    case "input":
+      scene?.focus(event.source === "suricata" ? ["ids", "qsno", event.target_id] : ["qsno", event.target_id], 1.13);
+      break;
+    case "rule_verified":
+      scene?.focus(["ryu", "switch", event.target_id], 1.14);
+      break;
+    default:
+      scene?.focus([event.target_id, "switch", "server"], 1.09);
+  }
+}
 
 const clientCards = {} as Record<Client, { card: HTMLElement; state: HTMLElement; details: HTMLElement }>;
 for (const client of clients) {
@@ -210,6 +253,8 @@ const liveButton = scenarioButton({
   preview.cancel();
   scene?.clearPulses();
   setMode("live");
+  followEvents(true);
+  scene?.reset();
   network = newNetwork(scenarios[0]);
   text("network-info", "Rete del laboratorio");
   selectNode("iot");
@@ -218,8 +263,22 @@ const liveButton = scenarioButton({
 
 let liveRunId: string | null = null;
 const liveSeen = new Set<string>();
+const incident = installIncident((run, frame, reviewing, animate) => {
+  const until = reviewing && frame ? frame.event.elapsed_ms : Infinity;
+  renderLive(run, until, reviewing);
+  if (frame && animate) {
+    if (following) scene?.focus(frame.focus, frame.zoom);
+    if (reviewing) {
+      scene?.clearPulses();
+      scene?.indicate(frame.event);
+    }
+  }
+});
 const live = installLive(run => {
-  if (!run) return;
+  if (run) incident.update(run);
+});
+
+function renderLive(run: LiveRun, until: number, reviewing: boolean) {
   const example = scenarios.find(item => item.replay.scenario === run.scenario) ?? scenarios[0];
   if (liveRunId !== run.id) {
     liveRunId = run.id;
@@ -227,20 +286,26 @@ const live = installLive(run => {
     scene?.clearPulses();
     selected = example.target;
   }
+  showSensor(run.scenario === "ids-alert");
+  text("origin-label", reviewing ? "Registrazione della prova" : "Mininet in diretta");
   network = newNetwork(example);
   for (const event of run.events) {
-    observe(network[event.target_id], event);
     const identity = event.target_id + ":" + event.kind + ":" + event.elapsed_ms;
-    if (run.status === "running" && !liveSeen.has(identity)) scene?.indicate(event);
+    const newEvent = !liveSeen.has(identity);
     liveSeen.add(identity);
+    if (event.elapsed_ms > until) continue;
+    observe(network[event.target_id], event);
+    if (!reviewing && run.status === "running" && newEvent) scene?.indicate(event);
   }
   text("network-info", (run.profile === "nominal" ? "Rete nominale" : "Rete degradata") + " · 2 client");
   selectNode(selected);
-});
+}
 
 function setMode(nextMode: typeof mode) {
   mode = nextMode;
+  incident.close();
   if (mode !== "live") live.close();
+  showSensor(false);
   const recording = mode === "recording";
   previewButton.setAttribute("aria-pressed", String(mode === "preview"));
   liveButton.setAttribute("aria-pressed", String(mode === "live"));
@@ -311,6 +376,7 @@ function drawNetwork() {
     const tone = linkTone(network[id]);
     nodeLabels[id].dataset.tone = tone;
     flatLines[index].dataset.tone = tone;
+    flatLines[index].dataset.blockClassic = String(network[id].ruleBlocksClassic);
   }
 }
 
@@ -375,7 +441,10 @@ function goTo(index: number) {
   const step = Math.max(0, Math.min(index, steps.length - 1));
   seek(positions[step]);
   const event = steps[step].event;
-  if (event) scene?.indicate(event);
+  if (event) {
+    scene?.indicate(event);
+    focusEvent(event);
+  }
 }
 
 function seek(to: number) {
@@ -396,7 +465,11 @@ function updateClock(animate = false) {
   const time = recordedTime(steps, positions, elapsed, currentStep);
   const changed = advanceTo(time, animate);
   if (animate && (changed || currentStep !== before)) drawStatus();
-  if (animate && currentStep !== before) drawStep();
+  if (animate && currentStep !== before) {
+    drawStep();
+    const event = steps[currentStep].event;
+    if (event) focusEvent(event);
+  }
   text("clock", formatSeconds(time));
   position.value = String(Math.round(elapsed));
   position.style.setProperty("--progress", Math.min(100, 100 * elapsed / Math.max(1, Number(position.max))) + "%");

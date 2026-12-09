@@ -39,6 +39,8 @@ Il caso consigliato per l'esame parte con batteria al 25%, rete nominale, classi
 
 Sul portatile la **Prova libera** esegue la policy Python con le condizioni dichiarate dall'utente. Sulla VM, **Mininet in diretta** permette di eseguire le tre prove guidate e il caso **Avviso Suricata**. La topologia e la sequenza seguono gli eventi osservati. La console rende scaricabile il rapporto della nuova prova. Nel caso Suricata il sensore osserva il collegamento del sensore IoT e produce l'avviso per un marcatore innocuo della prova. [Avvio della console](../demo/README.md#avviare-mininet-dal-browser) · [Prova con Suricata](../demo/README.md#usare-lavviso-di-suricata).
 
+Il **Percorso dell’incidente** mostra avviso, allarme ricevuto, regola verificata, apertura TLS e risposta, quando i rispettivi eventi sono presenti nei log. I passaggi usano i tempi della VM e permettono di rivedere lo stato della rete con camera guidata o schema 2D. La riproduzione rallenta la presentazione dei passaggi ravvicinati mantenendo visibili i tempi osservati. [Uso della mappa](../demo/README.md#seguire-lincidente-sulla-mappa).
+
 ## 3. Esperienza di chi usa la demo
 
 - **Selettore di scenari.** Quattro schede con una domanda breve, per esempio «Cosa succede se il sensore riceve un allarme?». Il professore può scegliere l'ordine in cui provarle.

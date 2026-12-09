@@ -7,7 +7,7 @@ import unavailableReport from "../../crypto/results/scenarios-vm-2026-12-04/hybr
 
 export type Client = "iot" | "drone";
 export type Profile = "CLASSIC" | "HYBRID";
-export type NodeId = Client | "switch" | "server" | "qsno" | "ryu";
+export type NodeId = Client | "switch" | "server" | "qsno" | "ryu" | "ids";
 
 type PolicyFields = { policy_id: string | null; policy_version: number };
 type ChannelFields = PolicyFields & { profile: Profile; group: string; connection_id: string };
@@ -67,6 +67,7 @@ export const nodes: Record<NodeId, { label: string; role: string; description: s
   server: { label: "Server", role: "TLS 1.3", description: "Espone un servizio classico e un servizio ibrido. Conferma con un ACK ogni messaggio valido." },
   qsno: { label: "QSNO", role: "Policy", description: "Legge allarmi e telemetria, sceglie un profilo e chiede a switch e client di applicarlo." },
   ryu: { label: "Ryu", role: "Controller SDN", description: "Installa e rimuove le regole sullo switch. QSNO ne controlla l'esito prima di chiedere il cambio al client." },
+  ids: { label: "Suricata", role: "Sensore passivo", description: "Osserva il collegamento IoT e segnala il marcatore di laboratorio a QSNO." },
 };
 
 export const clients = ["iot", "drone"] as const;
@@ -113,6 +114,7 @@ export function observe(state: ClientState, event: ReplayEvent) {
       break;
     case "rule_verified":
       state.ruleBlocksClassic = event.action === "block";
+      if (state.ruleBlocksClassic && state.profile === "CLASSIC" && state.phase === "active") state.phase = "waiting";
       break;
     case "channel_opened":
       state.phase = "waiting";
@@ -122,7 +124,8 @@ export function observe(state: ClientState, event: ReplayEvent) {
       state.group = event.group;
       state.profile = event.profile;
       state.connection = event.connection_id;
-      if (event.profile === state.desired && state.phase !== "blocked") state.phase = "active";
+      if (event.profile === state.desired && state.phase !== "blocked"
+        && (event.profile === "HYBRID" || !state.ruleBlocksClassic)) state.phase = "active";
       break;
     case "state_observed":
       state.phase = "blocked";
