@@ -1,4 +1,6 @@
+import contextlib
 import json
+import os
 import shutil
 import socket
 import struct
@@ -7,6 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from crypto.check_mininet_tls import stop_owned
 from crypto.suricata_ids import CHECKPOINT, CONTROL, DESTINATION, PORT, SIGNATURE_ID, SOURCE, EveAlerts, LabSensor
 
 
@@ -80,3 +83,17 @@ class SuricataTests(unittest.TestCase):
             alerts = [row for row in rows if row["event_type"] == "alert"]
             self.assertEqual([row["src_port"] for row in alerts], [42002])
             self.assertIsNotNone(EveAlerts().accept(alerts[0]))
+
+    @unittest.skipUnless(os.environ.get("QSNO_IDS_LIVE_TEST") == "1", "Richiede la rete Linux isolata del collaudo")
+    def test_passive_live_sensor_emits_an_eve_alert(self):
+        def send(message):
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sender:
+                sender.bind((SOURCE, 0))
+                sender.sendto(message.encode("ascii"), (DESTINATION, PORT))
+
+        with tempfile.TemporaryDirectory() as work, contextlib.ExitStack() as stack:
+            sensor = LabSensor(CONFIG.parents[1], Path(work), "lo", stop_owned, stack)
+            observation = sensor.trial(send)
+            self.assertEqual(observation["control_alerts"], 0)
+            self.assertEqual(observation["destination_port"], PORT)
+            self.assertGreaterEqual(observation["marker_to_detection_ms"], 0)

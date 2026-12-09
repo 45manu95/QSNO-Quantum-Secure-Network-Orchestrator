@@ -40,6 +40,17 @@ jobs:
           suricata -V
       - name: Test di policy e SDN
         run: python -B -m unittest discover -s tests -v
+      - name: Verifica la cattura live di Suricata in una rete isolata
+        if: runner.os == 'Linux'
+        run: |
+          namespace="qsno-ids-${GITHUB_RUN_ID}"
+          sudo ip netns add "$namespace"
+          trap 'sudo ip netns delete "$namespace"' EXIT
+          sudo ip -n "$namespace" link set lo up
+          sudo ip -n "$namespace" addr add 10.0.0.1/32 dev lo
+          sudo ip -n "$namespace" addr add 10.0.0.2/32 dev lo
+          sudo ip netns exec "$namespace" env QSNO_IDS_LIVE_TEST=1 \
+            python3 -B -m unittest discover -s tests -p test_suricata_ids.py -v
       - name: Ricalcola i risultati delle 360 prove Mininet
         if: runner.os == 'Linux'
         run: |
