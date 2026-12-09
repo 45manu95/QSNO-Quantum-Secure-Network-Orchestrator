@@ -37,7 +37,7 @@ La scheda **Prova libera** si apre con una configurazione pronta. Il professore 
 
 Il caso consigliato per l'esame parte con batteria al 25%, rete nominale, classico ammesso e rischio basso. QSNO sceglie il classico. Il professore mantiene la stessa batteria e inserisce un allarme alto. QSNO richiede l'ibrido. Può poi spegnere il servizio ibrido e vedere il blocco previsto, oppure ripetere dalla stessa configurazione iniziale con batteria al 29% e al 30% per verificare la soglia.
 
-La versione da consegnare esegue la prova libera anche sul portatile senza collegamento alla VM, usando la policy Python del progetto e un ambiente dimostrativo. La dicitura **Simulazione della policy** accompagna decisioni, esiti previsti e animazioni di questa modalità. Le misure disponibili provengono da una prova Mininet identificata o da un replay di quella prova. Il lancio su Mininet di configurazioni personalizzate è un'estensione dopo il collaudo dei tre scenari guidati e della prova libera locale.
+Sul portatile la **Prova libera** esegue la policy Python con le condizioni dichiarate dall'utente. Sulla VM, **Mininet in diretta** permette di eseguire le tre prove guidate e scegliere il profilo di rete nei casi allarme e guasto. La topologia e la sequenza seguono gli eventi osservati. La console rende scaricabile il rapporto della nuova prova. La sorgente dell'allarme è ancora il collaudo. [Avvio della console](../demo/README.md#avviare-mininet-dal-browser).
 
 ## 3. Esperienza di chi usa la demo
 

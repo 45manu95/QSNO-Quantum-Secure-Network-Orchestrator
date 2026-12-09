@@ -6,6 +6,7 @@ import {
 import type { Client, ClientState, NodeId, Scenario } from "./replay";
 import { flatPositions, linkTone, NetworkScene } from "./network-scene";
 import { installPreview } from "./preview";
+import { installLive } from "./live";
 
 function get<T extends HTMLElement = HTMLElement>(id: string) {
   const element = document.getElementById(id);
@@ -89,7 +90,7 @@ new ResizeObserver(layoutFlatMap).observe(stage);
 let scene: NetworkScene | undefined;
 let using3d = false;
 let webglAvailable = true;
-let showingPreview = false;
+let mode: "recording" | "preview" | "live" = "recording";
 try {
   scene = new NetworkScene(canvasHost, nodeLabels, () => {
     webglAvailable = false;
@@ -115,7 +116,7 @@ function setView(wants3d: boolean) {
 function drawViewNote() {
   const label = using3d ? "Trascina per ruotare · Scorri per avvicinarti"
     : webglAvailable ? "Schema dei collegamenti" : "WebGL indisponibile · Schema dei collegamenti";
-  text("view-note", showingPreview ? "Vista simulata · " + label : label);
+  text("view-note", mode === "preview" ? "Vista simulata · " + label : label);
 }
 
 function updateMotionPreference() {
@@ -186,8 +187,7 @@ const previewButton = scenarioButton({
 }, () => {
   stop();
   scene?.clearPulses();
-  setMode(true);
-  scenarioButtons.forEach(button => button.setAttribute("aria-pressed", "false"));
+  setMode("preview");
   text("network-info", "Parametri modificabili");
   preview.reset();
 });
@@ -203,16 +203,56 @@ const preview = installPreview((target, result) => {
   text("preview-node", nodes[selected].label + " · " + nodes[selected].description);
 });
 
-function setMode(free: boolean) {
-  showingPreview = free;
-  previewButton.setAttribute("aria-pressed", String(free));
-  get("recording-inspector").hidden = free;
-  get("recording-evidence").hidden = free;
-  get("playback").hidden = free;
-  get("simulation").hidden = !free;
-  get("workspace").classList.toggle("free-mode", free);
-  get("origin").classList.toggle("simulation-origin", free);
-  text("origin-label", free ? "Simulazione della policy"
+const liveButton = scenarioButton({
+  title: "Mininet in diretta", subtitle: "Esegui una prova sulla VM", symbol: "⌖", accent: "cyan",
+}, () => {
+  stop();
+  preview.cancel();
+  scene?.clearPulses();
+  setMode("live");
+  network = newNetwork(scenarios[0]);
+  text("network-info", "Rete del laboratorio");
+  selectNode("iot");
+  live.open();
+});
+
+let liveRunId: string | null = null;
+const liveSeen = new Set<string>();
+const live = installLive(run => {
+  if (!run) return;
+  const example = scenarios.find(item => item.replay.scenario === run.scenario) ?? scenarios[0];
+  if (liveRunId !== run.id) {
+    liveRunId = run.id;
+    liveSeen.clear();
+    scene?.clearPulses();
+    selected = example.target;
+  }
+  network = newNetwork(example);
+  for (const event of run.events) {
+    observe(network[event.target_id], event);
+    const identity = event.target_id + ":" + event.kind + ":" + event.elapsed_ms;
+    if (run.status === "running" && !liveSeen.has(identity)) scene?.indicate(event);
+    liveSeen.add(identity);
+  }
+  text("network-info", (run.profile === "nominal" ? "Rete nominale" : "Rete degradata") + " · 2 client");
+  selectNode(selected);
+});
+
+function setMode(nextMode: typeof mode) {
+  mode = nextMode;
+  if (mode !== "live") live.close();
+  const recording = mode === "recording";
+  previewButton.setAttribute("aria-pressed", String(mode === "preview"));
+  liveButton.setAttribute("aria-pressed", String(mode === "live"));
+  scenarioButtons.forEach(button => button.setAttribute("aria-pressed", "false"));
+  get("recording-inspector").hidden = !recording;
+  get("recording-evidence").hidden = !recording;
+  get("playback").hidden = !recording;
+  get("simulation").hidden = mode !== "preview";
+  get("live-panel").hidden = mode !== "live";
+  get("workspace").classList.toggle("free-mode", !recording);
+  get("origin").classList.toggle("simulation-origin", mode === "preview");
+  text("origin-label", mode === "live" ? "Mininet in diretta" : mode === "preview" ? "Simulazione della policy"
     : scenario.replay.origin === "mininet_recording" ? "Registrazione Mininet" : "Registrazione locale · SDN simulato");
   drawViewNote();
 }
@@ -221,7 +261,7 @@ function loadScenario(index: number) {
   stop();
   preview.cancel();
   scenario = scenarios[index];
-  setMode(false);
+  setMode("recording");
   steps = stepsFor(scenario);
   positions = playbackPositions(steps);
   scenarioButtons.forEach((button, i) => button.setAttribute("aria-pressed", String(i === index)));
@@ -250,9 +290,12 @@ function loadScenario(index: number) {
 
 function selectNode(id: NodeId) {
   selected = id;
-  if (showingPreview) {
+  if (mode !== "recording") {
     drawNetwork();
-    text("preview-node", nodes[selected].label + " · " + nodes[selected].description);
+    const client = selected === "iot" || selected === "drone" ? network[selected] : null;
+    const observed = mode === "live" && client?.group ? " · Ultimo gruppo osservato " + client.group : "";
+    text(mode === "live" ? "live-node" : "preview-node",
+         nodes[selected].label + " · " + nodes[selected].description + observed);
   } else {
     drawStatus();
   }
@@ -262,7 +305,7 @@ function drawNetwork() {
   scene?.setState(network, selected);
   for (const id of nodeIds) {
     nodeLabels[id].setAttribute("aria-pressed", String(id === selected));
-    nodeLabels[id].classList.toggle("step-focus", !showingPreview && id === steps[currentStep].focus);
+    nodeLabels[id].classList.toggle("step-focus", mode === "recording" && id === steps[currentStep].focus);
   }
   for (const [index, id] of clients.entries()) {
     const tone = linkTone(network[id]);

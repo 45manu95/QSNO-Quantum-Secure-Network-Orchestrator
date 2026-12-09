@@ -136,6 +136,39 @@
           </section>
           <p class="preview-node" id="preview-node"></p>
         </aside>
+        <aside class="panel simulation" id="live-panel" aria-labelledby="live-title" hidden>
+          <div class="panel-head">
+            <div>
+              <h2 id="live-title">Mininet in diretta</h2>
+              <p>Segui una nuova prova sulla rete della VM. L’allarme è generato dal collaudo.</p>
+            </div>
+          </div>
+          <form id="live-form" class="preview-form" hidden>
+            <div class="preview-grid">
+              <label>Scenario
+                <select id="live-scenario">
+                  <option value="transition">Allarme sul sensore</option>
+                  <option value="battery-drop">Batteria del drone</option>
+                  <option value="hybrid-unavailable">Ibrido indisponibile</option>
+                </select>
+              </label>
+              <label>Condizione della rete
+                <select id="live-profile">
+                  <option value="nominal">Nominale</option>
+                  <option value="degraded">Degradata</option>
+                </select>
+              </label>
+            </div>
+            <button type="submit" class="primary" id="live-start" disabled>Avvia prova Mininet</button>
+          </form>
+          <section class="prediction">
+            <h3 id="live-status" role="status">Attendo la console sulla VM</h3>
+            <p id="live-detail"></p>
+            <ol id="live-timeline" class="live-timeline" aria-label="Eventi osservati"></ol>
+            <a id="live-report" class="quiet" download hidden>Scarica il nuovo rapporto</a>
+          </section>
+          <p class="preview-node" id="live-node"></p>
+        </aside>
       </div>
 
       <section class="panel playback" id="playback" aria-labelledby="playback-title">

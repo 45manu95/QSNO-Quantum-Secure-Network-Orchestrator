@@ -155,8 +155,45 @@ async function main() {
     await page.getByRole("button", { name: /Allarme sul sensore/ }).click();
     assert.equal(await page.locator("#origin-label").innerText(), "Registrazione Mininet");
     assert.equal(await page.locator("#playback").isVisible(), true);
+
+    await page.getByRole("button", { name: /Mininet in diretta/ }).click();
+    await page.getByRole("status").filter({ hasText: "Console disponibile sulla VM" }).waitFor();
+    assert.equal(await page.locator("#live-form").isVisible(), false);
+    await page.getByRole("button", { name: /Allarme sul sensore/ }).click();
     assert.deepEqual(errors, []);
     assert.deepEqual(external, []);
+
+    // Exercise the browser's live controls with controlled observations.
+    const live = await browser.newPage({ reducedMotion: "reduce" });
+    const id = "0123456789abcdef";
+    let active = null;
+    await live.route("**/api/live", route => route.fulfill({ json: { available: true, run: active } }));
+    await live.route("**/api/live/run", route => {
+      assert.deepEqual(route.request().postDataJSON(), { scenario: "transition", profile: "degraded" });
+      active = { id, scenario: "transition", profile: "degraded", status: "running", report: false, error: null,
+        events: [{ kind: "rule_verified", target_id: "iot", elapsed_ms: 100, action: "block" }] };
+      return route.fulfill({ status: 202, json: { id } });
+    });
+    await live.goto(origin);
+    await live.getByRole("button", { name: /Mininet in diretta/ }).click();
+    await live.locator("#live-scenario").selectOption("battery-drop");
+    assert.equal(await live.locator("#live-profile").isDisabled(), true);
+    await live.locator("#live-scenario").selectOption("transition");
+    await live.locator("#live-profile").selectOption("degraded");
+    await live.getByRole("button", { name: "Avvia prova Mininet" }).click();
+    await live.getByText("Sensore IoT · Blocco del classico verificato").waitFor();
+    assert.equal(await live.locator("#live-start").isDisabled(), true);
+    active = { ...active, status: "complete", report: true, events: [
+      ...active.events,
+      { kind: "decision", target_id: "iot", elapsed_ms: 90, desired_profile: "HYBRID",
+        reason: "high_risk", event_status: "PROCESSED" },
+      { kind: "ack", target_id: "iot", elapsed_ms: 140, group: "X25519MLKEM768",
+        profile: "HYBRID", sequence: 4, connection_id: "hybrid", first_on_connection: true },
+    ] };
+    await live.getByText("Prova verificata", { exact: true }).waitFor();
+    assert.match(await live.locator("#live-node").innerText(), /X25519MLKEM768/);
+    const reportLink = live.getByRole("link", { name: "Scarica il nuovo rapporto" });
+    assert.equal(await reportLink.getAttribute("href"), "/api/live/report/" + id);
 
     const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
     await mobile.goto(origin);
@@ -178,7 +215,7 @@ async function main() {
     assert.equal(await fallback.locator("#view-3d").isDisabled(), true);
     await fallback.getByRole("button", { name: "Prima risposta", exact: true }).click();
     assert.match(await fallback.locator("#observation-title").innerText(), /conferma il primo messaggio/);
-    console.log("Tre replay, 3D, tastiera, vista alternativa, rapporti e prova libera verificati in Chrome senza traffico verso Internet.");
+    console.log("Replay, 3D, prova libera e controlli della console Mininet verificati in Chrome senza traffico verso Internet.");
   } finally {
     await browser.close();
   }

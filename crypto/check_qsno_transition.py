@@ -229,7 +229,7 @@ def verify_battery_drop(output, drive, report):
     report["iot"] = verify_continuity(iot_path, "CLASSIC", iot_before)
 
 
-def verify_alarm_scenario(output, run_id, drive, call, probe, report):
+def verify_alarm_scenario(output, run_id, drive, call, probe, report, trace=None):
     paths = {target: output / (target + "-events.jsonl") for target in ("iot", "drone")}
 
     drone_start, = drive("drone", [event("drone", "low", "drone-start")])
@@ -263,6 +263,10 @@ def verify_alarm_scenario(output, run_id, drive, call, probe, report):
                          "event_received_monotonic_ns": received_ns,
                          "first_hybrid_ack": None, "event_to_first_hybrid_ack_ms": None,
                          "final_state": state, "blocked_observed_ns": blocked_ns}
+        if trace:
+            trace.publish("iot", "state_observed", blocked_ns, state=state["status"],
+                          desired_profile=state["desired_profile"], policy_id=state["policy_id"],
+                          policy_version=state["policy_version"])
     else:
         report["iot"] = verify_iot_switch(paths["iot"], alarm, report["alarm_injected_ns"],
                                           len(iot_before))
@@ -340,7 +344,8 @@ def server_port(log):
     return None
 
 
-def run_components(args, output, binary, risk_events, helper_status, report, stack, network=None, sdn=None):
+def run_components(args, output, binary, risk_events, helper_status, report, stack, network=None, sdn=None,
+                   trace=None):
     host = NODES["h_server"] if network is not None else "127.0.0.1"
     base = Path("/run/qsno") if network is not None else Path("/tmp")
     if network is not None:
@@ -402,7 +407,10 @@ def run_components(args, output, binary, risk_events, helper_status, report, sta
         # A failed verification can leave a newly installed flow behind.
         if blocked:
             stack.callback(sdn.set_classic_block, target, False)
-        return sdn.set_classic_block(target, blocked)
+        rule = sdn.set_classic_block(target, blocked)
+        if trace and rule["status"] == "RULE_VERIFIED":
+            trace.publish(target, "rule_verified", action=rule["action"])
+        return rule
 
     def packet_count():
         cookie = sdn.CLIENTS["iot"]["cookie"]
@@ -418,18 +426,25 @@ def run_components(args, output, binary, risk_events, helper_status, report, sta
                 "verified": result == "QSNO_TIMEOUT" and after > before}
 
     def drive(target, events, *, battery=25, **options):
-        return risk_events.process_events(events, run_id, target, CAPABILITIES, CAPABILITIES,
-                                          block, send, battery=battery, network=args.profile, **options)
+        lines = trace.inputs(target, events) if trace else events
+        results = risk_events.process_events(lines, run_id, target, CAPABILITIES, CAPABILITIES,
+                                             block, send, battery=battery, network=args.profile, **options)
+        return trace.decisions(results) if trace else results
 
     if args.strategy:
         qsno_campaign.run_cell(args, run_id, risk_events.process_events, event, block, send, read_events, report)
     elif args.scenario == "battery-drop":
         verify_battery_drop(output, drive, report)
     else:
-        verify_alarm_scenario(output, run_id, drive, call, probe if network is not None else None, report)
+        verify_alarm_scenario(output, run_id, drive, call, probe if network is not None else None, report, trace)
 
 
 def run(args):
+    if args.live_events:
+        if __package__:
+            from .live_events import LiveTrace, REPORT_PREFIX
+        else:
+            from live_events import LiveTrace, REPORT_PREFIX
     for name in ("project_repo", "logic_repo", "network_repo", "openssl_dir", "ca", "cert", "key", "output"):
         path = getattr(args, name)
         if path is not None:
@@ -458,6 +473,8 @@ def run(args):
     try:
         sources = ("check_qsno_transition.py", "check_mininet_tls.py", "qsno_helper.py",
                    "tls_channel.py", "tls_stream_demo.c", "qsno_tls.py", "qsno_campaign.py")
+        if args.live_events:
+            sources += ("live_events.py",)
         report["source_sha256"] = {
             name: hashlib.sha256((SOURCE / name).read_bytes()).hexdigest() for name in sources
         }
@@ -470,6 +487,7 @@ def run(args):
         sys.path.insert(0, str(args.logic_repo))
         from orchestrator import helper_status, risk_events
         with contextlib.ExitStack() as stack:
+            trace = stack.enter_context(LiveTrace(args.output, read_events)) if args.live_events else None
             if real:
                 from mininet.net import Mininet
                 from mininet.node import RemoteController
@@ -495,13 +513,15 @@ def run(args):
                     raise RuntimeError("Sono già presenti regole QSNO. Usare uno switch pulito.")
             else:
                 network = sdn = None
-            run_components(args, args.output, binary, risk_events, helper_status, report, stack, network, sdn)
+            run_components(args, args.output, binary, risk_events, helper_status, report, stack, network, sdn, trace)
         report["status"] = "complete"
     except (Exception, KeyboardInterrupt) as error:
         report["error"] = str(error) or type(error).__name__
         print(report["error"], file=sys.stderr)
     finally:
         (args.output / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        if args.live_events:
+            print(REPORT_PREFIX + json.dumps(report), flush=True)
     print("{} ({}): {}".format(report["status"], report["sdn"], args.output / "report.json"))
     return 0 if report["status"] == "complete" else 1
 
@@ -512,6 +532,7 @@ def main():
     parser.add_argument("--scenario", choices=("transition", "hybrid-unavailable", "battery-drop"), default="transition")
     parser.add_argument("--strategy", choices=qsno_campaign.STRATEGIES)
     parser.add_argument("--target", choices=qsno_campaign.TARGETS, default="iot")
+    parser.add_argument("--live-events", action="store_true", help="Pubblica gli eventi osservati durante una prova.")
     parser.add_argument("--matrix", action="store_true", help="Esegue tutte le combinazioni della campagna.")
     parser.add_argument("--repeats", type=int, default=1, help="Ripetizioni per combinazione della matrice.")
     parser.add_argument("--seed", type=int, default=20261204, help="Seed per l'ordine della matrice.")
@@ -535,6 +556,8 @@ def main():
         parser.error("Mininet richiede --project-repo oppure --logic-repo e --network-repo.")
     if args.matrix and args.strategy:
         parser.error("--matrix include tutte le strategie.")
+    if args.live_events and (args.matrix or args.strategy):
+        parser.error("--live-events richiede un singolo scenario funzionale.")
     if (args.matrix or args.strategy) and args.scenario != "transition":
         parser.error("La campagna richiede --scenario transition.")
     if args.scenario == "battery-drop" and args.profile != "nominal":

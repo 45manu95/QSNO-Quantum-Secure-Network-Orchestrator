@@ -23,6 +23,18 @@ python3 -B demo/serve.py
 
 Aprire l'indirizzo stampato dal server, normalmente `http://127.0.0.1:4174/`. Se rete e crittografia sono ancora in copie separate, indicare la copia Git della logica con `--logic-repo PERCORSO`. La pagina e la prova libera funzionano in locale dopo la build, senza collegamento alla VM.
 
+## Avviare Mininet dal browser
+
+Sulla VM, dalla copia integrata del repository, compilare la demo e avviare Ryu con `bash scripts/start_controller.sh`. In un secondo terminale, dalla stessa copia Git, avviare la console come utente del laboratorio.
+
+```bash
+python3 -B demo/serve.py --live-lab "$HOME/qsno-crypto"
+```
+
+Il laboratorio deve avere OpenSSL 3.5.9 e i certificati nelle cartelle indicate nella guida crittografica. Il collaudo usa gli stessi permessi Mininet già predisposti sulla VM e richiede che lo switch di prova sia libero. La console gira sull'indirizzo locale della VM. Dal portatile collegarsi tramite un tunnel SSH verso `127.0.0.1:4174` sulla VM e aprire `http://127.0.0.1:4174/`. [Preparazione della VM e del collaudo](../crypto/README.md#avvio-dalla-copia-integrata).
+
+Aprire **Mininet in diretta**, scegliere uno dei tre scenari e premere **Avvia prova Mininet**. Per l'allarme e il guasto si può scegliere rete nominale o degradata. La prova della batteria parte in rete nominale, dove il drone inizia sull'ibrido. La topologia si aggiorna dai log degli helper e dalle regole osservate sullo switch. Il tempo mostrato parte con il processo di collaudo sulla VM. Il rapporto finale contiene il tempo dall'allarme alla prima risposta e può essere scaricato dalla pagina. I risultati restano in `results/web-mininet` dentro la cartella del laboratorio.
+
 ## Preparare la copia offline per l'esame
 
 Dalla copia integrata, subito dopo aver costruito la pagina, esportare un nuovo archivio.
@@ -46,4 +58,4 @@ L'archivio include la pagina compilata, i rapporti dei tre scenari e i moduli or
 
 Il controllo della pull request verso `develop` esegue i test Python, compila il browser e apre il pacchetto estratto su Windows, macOS e Linux. Chromium verifica i tre replay, i controlli 3D e 2D, il rapporto scaricabile e gli esiti della prova libera. Il pacchetto riuscito è disponibile tra gli artefatti del relativo controllo GitHub Actions.
 
-Le prove di rete con TLS, Ryu e Open vSwitch si eseguono sulla VM Mininet. GitHub Actions rigenera i tre replay e le tabelle della campagna dai log originali, poi li confronta con i file pubblicati. [Specifica e criteri di verifica](../docs/INTERFACCIA_E_SCENARI_QSNO.md) · [Dati e metodo](../docs/RISULTATI_CAMPAGNA_MININET.md).
+Le prove di rete con TLS, Ryu e Open vSwitch si eseguono sulla VM Mininet. Il test automatico del browser usa eventi prestabiliti per verificare avvio, aggiornamento dello stato e download nella console in diretta. GitHub Actions rigenera i tre replay e le tabelle della campagna dai log originali, poi li confronta con i file pubblicati. [Specifica e criteri di verifica](../docs/INTERFACCIA_E_SCENARI_QSNO.md) · [Dati e metodo](../docs/RISULTATI_CAMPAGNA_MININET.md).

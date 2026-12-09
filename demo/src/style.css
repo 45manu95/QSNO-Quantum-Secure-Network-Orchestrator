@@ -70,7 +70,7 @@ h1 { font-size: clamp(30px, 3.2vw, 45px); letter-spacing: -0.045em; line-height:
 .intro p { color: var(--muted); margin-top: 6px; font-size: 14px; }
 .network-info { white-space: nowrap; padding-bottom: 2px; }
 
-.scenarios { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 17px; }
+.scenarios { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 17px; }
 .scenario-button {
   display: flex; align-items: center; gap: 13px; position: relative; padding: 12px 14px; min-height: 69px;
   background: #12222e; border: 1px solid var(--line); border-radius: 10px; text-align: left;
@@ -244,6 +244,10 @@ h1 { font-size: clamp(30px, 3.2vw, 45px); letter-spacing: -0.045em; line-height:
 .alarm-state { color: #b8ccd8; border: 1px solid #3c5869; border-radius: 6px; padding: 3px 7px; font-size: 11px; white-space: nowrap; }
 .alarm-state[data-active="true"] { color: #ffd1d5; border-color: #795060; background: #472e3c; }
 .preview-node { padding: 10px 15px; color: #b7cbd7; font-size: 12px; }
+#live-start { margin-top: 12px; }
+.live-timeline { display: grid; gap: 8px; max-height: 16rem; overflow: auto; margin: 12px 0; padding: 0; list-style: none; }
+.live-timeline li { display: grid; grid-template-columns: 5.3rem 1fr; gap: 8px; font-size: 12px; }
+.live-timeline time { color: #b7cbd7; font-variant-numeric: tabular-nums; }
 
 @media (max-width: 900px) {
   .page { width: calc(100% - 36px); }

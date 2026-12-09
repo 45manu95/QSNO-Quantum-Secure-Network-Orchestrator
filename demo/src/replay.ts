@@ -14,7 +14,7 @@ type ChannelFields = PolicyFields & { profile: Profile; group: string; connectio
 export type ReplayEvent = { elapsed_ms: number; target_id: Client } & (
   | { kind: "input"; event_id: string; severity: "low" | "high" | "telemetry"; battery_pct: number | null }
   | ({ kind: "decision"; desired_profile: Profile; reason: string; event_status: string } & PolicyFields)
-  | ({ kind: "rule_verified"; action: "block" | "unblock" } & PolicyFields)
+  | ({ kind: "rule_verified"; action: "block" | "unblock" } & Partial<PolicyFields>)
   | ({ kind: "channel_opened" } & ChannelFields)
   | ({ kind: "ack"; sequence: number; first_on_connection: boolean } & ChannelFields)
   | ({ kind: "state_observed"; state: "BLOCKED"; desired_profile: Profile } & PolicyFields)
