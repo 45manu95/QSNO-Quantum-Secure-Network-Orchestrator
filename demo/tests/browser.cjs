@@ -169,19 +169,25 @@ async function main() {
     let active = null;
     await live.route("**/api/live", route => route.fulfill({ json: { available: true, run: active } }));
     await live.route("**/api/live/run", route => {
-      assert.deepEqual(route.request().postDataJSON(), { scenario: "transition", profile: "degraded" });
-      active = { id, scenario: "transition", profile: "degraded", status: "running", report: false, error: null,
-        events: [{ kind: "rule_verified", target_id: "iot", elapsed_ms: 100, action: "block" }] };
+      assert.deepEqual(route.request().postDataJSON(), { scenario: "ids-alert", profile: "degraded" });
+      active = { id, scenario: "ids-alert", profile: "degraded", status: "running", report: false, error: null,
+        events: [
+          { kind: "ids_alert", target_id: "iot", elapsed_ms: 65, engine: "Suricata", signature_id: 1004201 },
+          { kind: "input", target_id: "iot", elapsed_ms: 67, severity: "high", source: "suricata" },
+          { kind: "rule_verified", target_id: "iot", elapsed_ms: 100, action: "block" },
+        ] };
       return route.fulfill({ status: 202, json: { id } });
     });
     await live.goto(origin);
     await live.getByRole("button", { name: /Mininet in diretta/ }).click();
     await live.locator("#live-scenario").selectOption("battery-drop");
     assert.equal(await live.locator("#live-profile").isDisabled(), true);
-    await live.locator("#live-scenario").selectOption("transition");
+    await live.locator("#live-scenario").selectOption("ids-alert");
     await live.locator("#live-profile").selectOption("degraded");
     await live.getByRole("button", { name: "Avvia prova Mininet" }).click();
     await live.getByText("Sensore IoT · Blocco del classico verificato").waitFor();
+    assert.equal(await live.getByText("Suricata · Regola 1004201 · Segnale di laboratorio osservato").isVisible(), true);
+    assert.equal(await live.getByText("Sensore IoT · QSNO riceve l’allarme da Suricata").isVisible(), true);
     assert.equal(await live.locator("#live-start").isDisabled(), true);
     active = { ...active, status: "complete", report: true, events: [
       ...active.events,

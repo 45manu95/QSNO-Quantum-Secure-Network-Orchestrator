@@ -32,6 +32,12 @@ jobs:
           node-version: "24"
           cache: npm
           cache-dependency-path: demo/package-lock.json
+      - name: Installa Suricata per verificare la regola del laboratorio
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends suricata
+          suricata -V
       - name: Test di policy e SDN
         run: python -B -m unittest discover -s tests -v
       - name: Ricalcola i risultati delle 360 prove Mininet

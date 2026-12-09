@@ -15,9 +15,12 @@ function description(event: ReplayEvent) {
   const name = nodes[event.target_id].label;
   switch (event.kind) {
     case "input":
-      if (event.severity === "high") return name + " · Allarme di prova";
+      if (event.severity === "high") return name + (event.source === "suricata"
+        ? " · QSNO riceve l’allarme da Suricata" : " · Allarme di prova");
       if (event.severity === "telemetry") return name + " · Batteria dichiarata al " + event.battery_pct + "%";
       return;
+    case "ids_alert":
+      return event.engine + " · Regola " + event.signature_id + " · Segnale di laboratorio osservato";
     case "decision":
       return name + (event.event_status === "PENDING" ? " · In attesa di conferma della telemetria"
         : " · QSNO richiede il profilo " + profileName[event.desired_profile].toLowerCase());

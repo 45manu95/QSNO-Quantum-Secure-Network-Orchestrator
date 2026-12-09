@@ -93,9 +93,9 @@ def wait_for_acks(path, profile, count, after_ns=0):
     return wait_until(enough, f"{count} ACK {profile} in {path.name}")
 
 
-def event(target, severity, policy_id, **telemetry):
+def event(target, severity, policy_id, *, source="qsno-scenario", **telemetry):
     return json.dumps({"target_id": target, "severity": severity, "event_id": policy_id,
-                       "source": "qsno-scenario", "timestamp": datetime.now(timezone.utc).isoformat(),
+                       "source": source, "timestamp": datetime.now(timezone.utc).isoformat(),
                        **telemetry})
 
 
@@ -229,7 +229,7 @@ def verify_battery_drop(output, drive, report):
     report["iot"] = verify_continuity(iot_path, "CLASSIC", iot_before)
 
 
-def verify_alarm_scenario(output, run_id, drive, call, probe, report, trace=None):
+def verify_alarm_scenario(output, run_id, drive, call, probe, report, trace=None, detect=None):
     paths = {target: output / (target + "-events.jsonl") for target in ("iot", "drone")}
 
     drone_start, = drive("drone", [event("drone", "low", "drone-start")])
@@ -237,7 +237,16 @@ def verify_alarm_scenario(output, run_id, drive, call, probe, report, trace=None
 
     def iot_events():
         yield event("iot", "low", "iot-start")
-        next_event = event("iot", "high", "iot-alarm")
+        if detect is None:
+            next_event = event("iot", "high", "iot-alarm")
+        else:
+            observed = detect()
+            report["ids_detection"] = observed
+            if trace:
+                trace.publish("iot", "ids_alert", observed["received_monotonic_ns"],
+                              engine=observed["engine"], signature_id=observed["signature_id"],
+                              event_id=observed["event_id"], marker_to_detection_ms=observed["marker_to_detection_ms"])
+            next_event = event("iot", "high", observed["event_id"], source="suricata")
         report["alarm_injected_ns"] = time.monotonic_ns()
         yield next_event
 
@@ -270,6 +279,12 @@ def verify_alarm_scenario(output, run_id, drive, call, probe, report, trace=None
     else:
         report["iot"] = verify_iot_switch(paths["iot"], alarm, report["alarm_injected_ns"],
                                           len(iot_before))
+        if detect is not None:
+            detection = report["ids_detection"]
+            if alarm["event_id"] != detection["event_id"]:
+                raise RuntimeError("La policy non corrisponde all'avviso Suricata osservato.")
+            first = report["iot"]["first_hybrid_ack"]["monotonic_ns"]
+            detection["detection_to_first_hybrid_ack_ms"] = (first - detection["received_monotonic_ns"]) / 1e6
 
     if probe is not None:
         report["iot_classic_probe"] = probe()
@@ -431,12 +446,31 @@ def run_components(args, output, binary, risk_events, helper_status, report, sta
                                              block, send, battery=battery, network=args.profile, **options)
         return trace.decisions(results) if trace else results
 
+    detect = None
+    if args.scenario == "ids-alert":
+        if __package__:
+            from .suricata_ids import DESTINATION, PORT, SEND_DATAGRAM, LabSensor
+        else:
+            from suricata_ids import DESTINATION, PORT, SEND_DATAGRAM, LabSensor
+        iot = network.get("h_iot")
+        _, switch_interface = next(iter(iot.connectionsTo(network.get("s1"))))
+        sensor = LabSensor(SOURCE.parent, output, switch_interface.name, stop_owned, stack)
+
+        def send_datagram(payload):
+            command = [*inline_python(SEND_DATAGRAM), DESTINATION, str(PORT), payload]
+            if iot.cmd(shlex.join(command)).strip() != "QSNO_LAB_DATAGRAM_SENT":
+                raise RuntimeError("Invio del datagramma di laboratorio non confermato.")
+
+        def detect():
+            return sensor.trial(send_datagram)
+
     if args.strategy:
         qsno_campaign.run_cell(args, run_id, risk_events.process_events, event, block, send, read_events, report)
     elif args.scenario == "battery-drop":
         verify_battery_drop(output, drive, report)
     else:
-        verify_alarm_scenario(output, run_id, drive, call, probe if network is not None else None, report, trace)
+        verify_alarm_scenario(output, run_id, drive, call, probe if network is not None else None, report, trace,
+                              detect)
 
 
 def run(args):
@@ -475,9 +509,16 @@ def run(args):
                    "tls_channel.py", "tls_stream_demo.c", "qsno_tls.py", "qsno_campaign.py")
         if args.live_events:
             sources += ("live_events.py",)
+        if args.scenario == "ids-alert":
+            sources += ("suricata_ids.py",)
         report["source_sha256"] = {
             name: hashlib.sha256((SOURCE / name).read_bytes()).hexdigest() for name in sources
         }
+        if args.scenario == "ids-alert":
+            files = ("configs/suricata/qsno.yaml", "configs/suricata/qsno.rules")
+            report["ids_config_sha256"] = {
+                name: hashlib.sha256((SOURCE.parent / name).read_bytes()).hexdigest() for name in files
+            }
         subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-pthread",
                         "-I" + str(args.openssl_dir / "include"), str(SOURCE / "tls_stream_demo.c"),
                         "-L" + str(args.openssl_dir / "lib"), "-Wl,-rpath," + str(args.openssl_dir / "lib"),
@@ -529,7 +570,8 @@ def run(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=("loopback", "mininet"), required=True)
-    parser.add_argument("--scenario", choices=("transition", "hybrid-unavailable", "battery-drop"), default="transition")
+    parser.add_argument("--scenario", choices=("transition", "hybrid-unavailable", "battery-drop", "ids-alert"),
+                        default="transition")
     parser.add_argument("--strategy", choices=qsno_campaign.STRATEGIES)
     parser.add_argument("--target", choices=qsno_campaign.TARGETS, default="iot")
     parser.add_argument("--live-events", action="store_true", help="Pubblica gli eventi osservati durante una prova.")
@@ -562,6 +604,8 @@ def main():
         parser.error("La campagna richiede --scenario transition.")
     if args.scenario == "battery-drop" and args.profile != "nominal":
         parser.error("Lo scenario batteria richiede la rete nominale per avviare il drone sull'ibrido.")
+    if args.scenario == "ids-alert" and (args.mode != "mininet" or args.project_repo is None):
+        parser.error("Lo scenario Suricata richiede la rete Mininet e la copia integrata del progetto.")
     if args.repeats < 1:
         parser.error("Sono richieste almeno una ripetizione per combinazione.")
     try:

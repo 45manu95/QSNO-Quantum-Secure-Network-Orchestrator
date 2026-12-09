@@ -10,7 +10,7 @@ import threading
 from crypto.live_events import EVENT_PREFIX, REPORT_PREFIX
 
 
-SCENARIOS = ("transition", "battery-drop", "hybrid-unavailable")
+SCENARIOS = ("transition", "battery-drop", "hybrid-unavailable", "ids-alert")
 PROFILES = ("nominal", "degraded")
 RUN_ID = re.compile(r"[0-9a-f]{16}")
 

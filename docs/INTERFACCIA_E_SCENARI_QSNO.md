@@ -37,7 +37,7 @@ La scheda **Prova libera** si apre con una configurazione pronta. Il professore 
 
 Il caso consigliato per l'esame parte con batteria al 25%, rete nominale, classico ammesso e rischio basso. QSNO sceglie il classico. Il professore mantiene la stessa batteria e inserisce un allarme alto. QSNO richiede l'ibrido. Può poi spegnere il servizio ibrido e vedere il blocco previsto, oppure ripetere dalla stessa configurazione iniziale con batteria al 29% e al 30% per verificare la soglia.
 
-Sul portatile la **Prova libera** esegue la policy Python con le condizioni dichiarate dall'utente. Sulla VM, **Mininet in diretta** permette di eseguire le tre prove guidate e scegliere il profilo di rete nei casi allarme e guasto. La topologia e la sequenza seguono gli eventi osservati. La console rende scaricabile il rapporto della nuova prova. La sorgente dell'allarme è ancora il collaudo. [Avvio della console](../demo/README.md#avviare-mininet-dal-browser).
+Sul portatile la **Prova libera** esegue la policy Python con le condizioni dichiarate dall'utente. Sulla VM, **Mininet in diretta** permette di eseguire le tre prove guidate e il caso **Avviso Suricata**. La topologia e la sequenza seguono gli eventi osservati. La console rende scaricabile il rapporto della nuova prova. Nel caso Suricata il sensore osserva il collegamento del sensore IoT e produce l'avviso per un marcatore innocuo della prova. [Avvio della console](../demo/README.md#avviare-mininet-dal-browser) · [Prova con Suricata](../demo/README.md#usare-lavviso-di-suricata).
 
 ## 3. Esperienza di chi usa la demo
 

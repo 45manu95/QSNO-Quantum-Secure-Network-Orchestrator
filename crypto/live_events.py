@@ -39,7 +39,7 @@ class LiveTrace:
         for line in lines:
             event = json.loads(line)
             self.publish(target, "input", event_id=event["event_id"], severity=event["severity"],
-                         battery_pct=event.get("battery_pct"), network=event.get("network"))
+                         battery_pct=event.get("battery_pct"), network=event.get("network"), source=event.get("source"))
             yield line
 
     def decisions(self, results):

@@ -12,7 +12,8 @@ export type NodeId = Client | "switch" | "server" | "qsno" | "ryu";
 type PolicyFields = { policy_id: string | null; policy_version: number };
 type ChannelFields = PolicyFields & { profile: Profile; group: string; connection_id: string };
 export type ReplayEvent = { elapsed_ms: number; target_id: Client } & (
-  | { kind: "input"; event_id: string; severity: "low" | "high" | "telemetry"; battery_pct: number | null }
+  | { kind: "input"; event_id: string; severity: "low" | "high" | "telemetry"; battery_pct: number | null; source?: string }
+  | { kind: "ids_alert"; engine: string; signature_id: number; event_id: string; marker_to_detection_ms: number }
   | ({ kind: "decision"; desired_profile: Profile; reason: string; event_status: string } & PolicyFields)
   | ({ kind: "rule_verified"; action: "block" | "unblock" } & Partial<PolicyFields>)
   | ({ kind: "channel_opened" } & ChannelFields)
