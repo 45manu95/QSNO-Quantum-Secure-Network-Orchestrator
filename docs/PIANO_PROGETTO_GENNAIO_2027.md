@@ -429,7 +429,7 @@ Preparare la build web locale, i replay, uno snapshot noto della VM e una regist
 
 Per ciascun report dedicare 30–45 minuti già compresi nel budget. Uno studente prepara la bozza e l'altro verifica commit, prove e risultati.
 
-Formato consigliato: massimo una pagina con obiettivo del periodo, attività concluse e responsabilità, collegamenti ai commit, una prova con il suo risultato, problemi aperti e obiettivo delle due settimane successive. Nel primo report chiedere un riscontro sul perimetro TLS, sul trigger IDS simulato e sul ruolo separato dei benchmark delle firme. IPsec, IDS reale e autenticazione TLS PQ non vanno presentati come funzionalità già realizzate.
+Formato consigliato: massimo una pagina con obiettivo del periodo, attività concluse e responsabilità, collegamenti ai commit, una prova con il suo risultato, problemi aperti e obiettivo delle due settimane successive. Nella demo aggiornata Suricata genera un avviso osservando un marcatore innocuo sulla rete Mininet. Lo scambio di chiavi TLS è classico o ibrido e l'autenticazione usa ECDSA. I benchmark delle firme, l'eventuale integrazione IPsec e l'autenticazione TLS post-quantistica hanno un perimetro separato.
 
 ## 12. Checklist finale del 10 gennaio
 
