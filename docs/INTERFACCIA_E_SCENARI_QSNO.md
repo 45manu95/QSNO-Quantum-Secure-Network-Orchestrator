@@ -20,7 +20,16 @@ Ogni scenario parte da una configurazione nota, mostra il traffico iniziale, int
 | **La batteria del drone scende** | Il drone parte su ibrido, con rete nominale, rischio basso, batteria dichiarata all'80% e minimo `CLASSIC`. La telemetria dichiara poi il 25%. Un secondo campione coerente arriva dopo almeno 10 secondi. | Al primo campione compare `PENDING` e il drone continua sull'ibrido. Al secondo, con classico ammesso, QSNO verifica lo sblocco per il drone e riceve una risposta su una nuova connessione `X25519`. | Collaudo superato sulla VM. Primo ACK classico dopo 71,284 ms dal secondo campione. [Rapporto](../crypto/results/scenarios-vm-2026-12-04/battery-drop/report.json) |
 | **L'ibrido serve, ma il servizio è spento** | Si riparte con IoT e drone sul classico. Il servizio ibrido è spento per tutta la prova. Un allarme alto simulato riguarda l'IoT. | QSNO verifica il blocco del classico sullo switch. L'helper conferma il guasto e l'IoT resta `BLOCKED`, con contatore dei pacchetti scartati in aumento e nessuna conferma ibrida. Il drone continua. | Collaudo superato sulla VM. [Rapporto](../crypto/results/scenarios-vm-2026-12-04/hybrid-unavailable/report.json) |
 
-La modalità **Mininet in diretta** include anche **Guasto e ripristino dell’ibrido**. L’allarme resta attivo quando il servizio torna in ascolto. QSNO verifica la regola esistente e ritenta con una nuova versione della policy. La sequenza mostra il blocco, il ritorno del servizio, il nuovo tentativo e il primo ACK valido. Il contatore di scarto viene verificato prima e dopo la ripresa. [Guida per avviare la prova](../demo/README.md#provare-il-guasto-e-il-ripristino).
+La modalità **Mininet in diretta** include anche **Guasto e ripristino dell’ibrido**. L’allarme resta attivo quando il servizio torna in ascolto. QSNO verifica la regola esistente e ritenta con una nuova versione della policy. La sequenza mostra il blocco, il ritorno del servizio, il nuovo tentativo e il primo ACK valido. [Guida per avviare la prova](../demo/README.md#provare-il-guasto-e-il-ripristino).
+
+Il 10 dicembre entrambe le esecuzioni dalla console web hanno confermato il ripristino sulla VM. Il drone ha ricevuto risposte prima, durante e dopo il guasto sulla stessa connessione. I contatori Open vSwitch sono aumentati durante entrambi i tentativi classici del sensore, prima e dopo la ripresa.
+
+| Profilo di rete | Dal ritorno in ascolto al primo ACK ibrido | Tentativo classico prima della ripresa | Tentativo classico dopo la ripresa |
+|---|---:|---|---|
+| [Nominale](../crypto/results/recovery-vm-2026-12-10/nominal/report.json) | 56,060 ms | Pacchetti scartati da 3 a 8 | Da 9 a 12 |
+| [Degradato](../crypto/results/recovery-vm-2026-12-10/degraded/report.json) | 382,870 ms | Pacchetti scartati da 2 a 10 | Da 12 a 16 |
+
+Sono due misure funzionali, una per profilo di rete. Il tempo mostrato parte dal ritorno in ascolto e termina con la prima risposta applicativa valida.
 
 Per il secondo scenario la batteria è un valore dichiarato alla policy. La rete resta nominale, così l'effetto osservato riguarda la telemetria della batteria. I log confermano la stessa connessione ibrida durante l'attesa e una nuova connessione classica dopo la conferma.
 
