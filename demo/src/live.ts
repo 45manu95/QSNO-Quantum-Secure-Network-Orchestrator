@@ -18,7 +18,10 @@ function description(event: ReplayEvent) {
       if (event.severity === "high") return name + (event.source === "suricata"
         ? " · QSNO riceve l’allarme da Suricata" : " · Allarme di prova");
       if (event.severity === "telemetry") return name + " · Batteria dichiarata al " + event.battery_pct + "%";
+      if (event.severity === "service_ready") return name + " · QSNO ritenta con la protezione ibrida";
       return;
+    case "service_ready":
+      return "Il server torna in ascolto sulla porta del servizio ibrido";
     case "ids_alert":
       return event.engine + " · Regola " + event.signature_id + " · Segnale di laboratorio osservato";
     case "decision":

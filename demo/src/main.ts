@@ -358,7 +358,8 @@ function selectNode(id: NodeId) {
   if (mode !== "recording") {
     drawNetwork();
     const client = selected === "iot" || selected === "drone" ? network[selected] : null;
-    const observed = mode === "live" && client?.group ? " · Ultimo gruppo osservato " + client.group : "";
+    const observed = mode === "live" && client
+      ? " · " + status(client) + (client.group ? " · Ultimo gruppo osservato " + client.group : "") : "";
     text(mode === "live" ? "live-node" : "preview-node",
          nodes[selected].label + " · " + nodes[selected].description + observed);
   } else {

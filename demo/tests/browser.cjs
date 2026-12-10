@@ -239,6 +239,50 @@ async function main() {
     assert.equal(await live.locator("#origin-label").innerText(), "Mininet in diretta");
     assert.match(await live.locator("#live-node").innerText(), /X25519MLKEM768/);
 
+    const recoveryId = "0123456789abcdea";
+    const recovering = { ...opened, elapsed_ms: 510, policy_id: "iot-hybrid-restored", policy_version: 3 };
+    await live.unroute("**/api/live/run");
+    await live.route("**/api/live/run", route => {
+      assert.deepEqual(route.request().postDataJSON(), { scenario: "hybrid-recovery", profile: "degraded" });
+      active = { ...active, id: recoveryId, scenario: "hybrid-recovery", status: "running", report: false,
+        events: [
+          ...active.events.filter(event => event.elapsed_ms < 120 && event.kind !== "ids_alert"),
+          { kind: "state_observed", target_id: "iot", elapsed_ms: 123, state: "BLOCKED", desired_profile: "HYBRID",
+            policy_id: alertId, policy_version: 2 },
+          { kind: "service_ready", target_id: "iot", elapsed_ms: 500, profile: "HYBRID" },
+        ] };
+      return route.fulfill({ status: 202, json: { id: recoveryId } });
+    });
+    await live.locator("#live-scenario").selectOption("hybrid-recovery");
+    await live.locator("#live-start").click();
+    await live.getByRole("button", { name: /Servizio ibrido in ascolto/ }).waitFor();
+    assert.match(await live.locator("#live-node").innerText(), /· Bloccato/);
+    assert.equal(await live.locator('#incident-steps button[data-frame="response"]').count(), 0);
+
+    active = { ...active, events: [
+      ...active.events,
+      { kind: "input", target_id: "iot", elapsed_ms: 502, severity: "service_ready",
+        event_id: recovering.policy_id, battery_pct: null },
+      { ...recovering, kind: "decision", elapsed_ms: 503, desired_profile: "HYBRID", event_status: "PROCESSED" },
+      recovering,
+      { ...recovering, kind: "ack", elapsed_ms: 515, sequence: 5, policy_version: 2, first_on_connection: true },
+    ] };
+    await live.getByRole("button", { name: /Canale ibrido aperto/ }).waitFor();
+    assert.match(await live.locator("#live-node").innerText(), /· In collegamento/);
+    assert.equal(await live.locator('#incident-steps button[data-frame="response"]').count(), 0);
+
+    active = { ...active, status: "complete", report: true, events: [
+      ...active.events,
+      { ...recovering, kind: "ack", elapsed_ms: 520, sequence: 6, first_on_connection: true },
+      { ...initialDrone, elapsed_ms: 530, sequence: 7, first_on_connection: false },
+    ] };
+    await live.getByRole("button", { name: /Ripristino confermato/ }).waitFor();
+    assert.deepEqual(await live.locator("#incident-steps button").evaluateAll(buttons => buttons.map(button => button.dataset.frame)),
+      ["baseline", "alarm", "rule", "blocked", "ready", "retry", "opening", "response", "continuity"]);
+    assert.match(await live.locator("#live-node").innerText(), /X25519MLKEM768/);
+    assert.equal(await live.locator('#flat-map .flat-line[data-block-classic="true"][data-tone="hybrid"]').count(), 1);
+    assert.equal(await reportLink.getAttribute("href"), "/api/live/report/" + recoveryId);
+
     const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
     await mobile.goto(origin);
     assert.equal(await mobile.locator("#flat-map").isVisible(), true);

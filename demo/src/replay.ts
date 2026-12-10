@@ -12,7 +12,8 @@ export type NodeId = Client | "switch" | "server" | "qsno" | "ryu" | "ids";
 type PolicyFields = { policy_id: string | null; policy_version: number };
 type ChannelFields = PolicyFields & { profile: Profile; group: string; connection_id: string };
 export type ReplayEvent = { elapsed_ms: number; target_id: Client } & (
-  | { kind: "input"; event_id: string; severity: "low" | "high" | "telemetry"; battery_pct: number | null; source?: string }
+  | { kind: "input"; event_id: string; severity: "low" | "high" | "telemetry" | "service_ready"; battery_pct: number | null; source?: string }
+  | { kind: "service_ready"; profile: "HYBRID" }
   | { kind: "ids_alert"; engine: string; signature_id: number; event_id: string; marker_to_detection_ms: number }
   | ({ kind: "decision"; desired_profile: Profile; reason: string; event_status: string } & PolicyFields)
   | ({ kind: "rule_verified"; action: "block" | "unblock" } & Partial<PolicyFields>)
@@ -84,6 +85,7 @@ export type ClientState = {
   group: string | null;
   sequence: number | null;
   connection: string | null;
+  awaiting: ChannelFields | null;
   battery: number | null;
   ruleBlocksClassic: boolean;
   pending: boolean;
@@ -92,7 +94,7 @@ export type ClientState = {
 export function newNetwork(scenario: Scenario): Record<Client, ClientState> {
   const idle: ClientState = {
     phase: "idle", desired: null, profile: null, group: null, sequence: null,
-    connection: null, battery: null, ruleBlocksClassic: false, pending: false,
+    connection: null, awaiting: null, battery: null, ruleBlocksClassic: false, pending: false,
   };
   return {
     iot: { ...idle },
@@ -118,17 +120,23 @@ export function observe(state: ClientState, event: ReplayEvent) {
       break;
     case "channel_opened":
       state.phase = "waiting";
+      state.awaiting = event;
       break;
     case "ack":
+      if (state.phase === "blocked" || (state.awaiting &&
+        (state.awaiting.connection_id !== event.connection_id || state.awaiting.profile !== event.profile
+         || state.awaiting.group !== event.group || state.awaiting.policy_id !== event.policy_id
+         || state.awaiting.policy_version !== event.policy_version))) break;
+      state.awaiting = null;
       state.sequence = event.sequence;
       state.group = event.group;
       state.profile = event.profile;
       state.connection = event.connection_id;
-      if (event.profile === state.desired && state.phase !== "blocked"
-        && (event.profile === "HYBRID" || !state.ruleBlocksClassic)) state.phase = "active";
+      if (event.profile === state.desired && (event.profile === "HYBRID" || !state.ruleBlocksClassic)) state.phase = "active";
       break;
     case "state_observed":
       state.phase = "blocked";
+      state.awaiting = null;
       break;
   }
 }

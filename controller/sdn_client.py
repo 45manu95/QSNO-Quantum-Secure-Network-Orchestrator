@@ -86,6 +86,13 @@ def verify_classic_block(target, blocked, timeout=5):
 
         time.sleep(min(0.2, max(0, deadline - time.monotonic())))
 
+def confirm_classic_block(target, blocked):
+    """Ricontrolla la regola esistente senza sostituirla."""
+    verify_classic_block(target, blocked)
+    return {"target_id": target, "action": "block" if blocked else "unblock",
+            "status": "RULE_VERIFIED", "verification": "flow_stats"}
+
+
 def set_classic_block(target, blocked):
     """Invia la modifica e restituisce il risultato della verifica."""
     started = time.monotonic()

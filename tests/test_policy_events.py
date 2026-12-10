@@ -36,12 +36,12 @@ class EventTests(unittest.TestCase):
         self.block = Mock(side_effect=verify)
         self.send = Mock(return_value={"outcome": "UNKNOWN"})
 
-    def events(self, entries, client=PROFILES, server=PROFILES):
+    def events(self, entries, client=PROFILES, server=PROFILES, **options):
         lines = [json.dumps(dict(event_id=identifier, target_id=target, severity=level,
                                  source="test", timestamp="2026-11-23T10:00:00Z"))
                  for identifier, target, level in entries]
         return list(process_events(lines, "test-policy", "drone", client, server,
-                                   self.block, self.send, battery=15))
+                                   self.block, self.send, battery=15, **options))
 
     def test_unsupported_peer(self):
         for client, server, peer in [(["CLASSIC"], PROFILES, "drone"),
@@ -80,3 +80,23 @@ class EventTests(unittest.TestCase):
         result, = self.events([("E1", "drone", "high")])
         self.assertEqual((result["sdn"], result["outcome"]), ("UNKNOWN", "UNKNOWN"))
         self.send.assert_not_called()
+
+    def test_service_ready_requires_confirmation_of_the_existing_block(self):
+        confirm = Mock(side_effect=[
+            TimeoutError("regola non verificata"),
+            dict(target_id="drone", action="block", status="RULE_VERIFIED", verification="flow_stats"),
+        ])
+        self.send.side_effect = [{"outcome": "BLOCKED"}, {"outcome": "HYBRID_ACTIVE"}]
+        rows = self.events([("E1", "drone", "service_ready"), ("E2", "drone", "high"),
+                            ("E3", "drone", "service_ready"), ("E3", "drone", "service_ready"),
+                            ("E4", "drone", "service_ready"), ("E5", "drone", "service_ready")],
+                           confirm_block=confirm)
+        self.assertEqual([row["event_status"] for row in rows],
+                         ["REJECTED", "PROCESSED", "PROCESSED", "DUPLICATE", "PROCESSED", "REJECTED"])
+        self.assertEqual((rows[2]["sdn"], rows[2]["helper_requested"]), ("UNKNOWN", False))
+        self.assertEqual((rows[4]["alarm_active"], rows[4]["outcome"]), (True, "HYBRID_ACTIVE"))
+        self.block.assert_called_once_with("drone", blocked=True)
+        self.assertEqual(confirm.call_count, 2)
+        commands = [call.args[0] for call in self.send.call_args_list]
+        self.assertEqual([(cmd["policy_version"], cmd["required_profile"]) for cmd in commands],
+                         [(1, "HYBRID"), (3, "HYBRID")])

@@ -41,6 +41,12 @@ Con Suricata installato sulla VM, selezionare **Avviso Suricata**. La prova avvi
 
 La sequenza distingue l'avviso del sensore, la ricezione da parte di QSNO e la risposta verificata. Il rapporto registra ID della regola, flusso, interfaccia e versione di Suricata, oltre agli intervalli dal marcatore all'avviso e dall'avviso al primo ACK ibrido. La prova valuta la catena di risposta a un indicatore noto. Il modello di rischio quantistico resta la motivazione per la scelta del profilo TLS.
 
+### Provare il guasto e il ripristino
+
+Selezionare **Guasto e ripristino dell’ibrido** e scegliere rete nominale o degradata. Il programma avvia la prova con il servizio ibrido spento e invia un allarme di prova per il sensore. Lo switch blocca il classico per il sensore. L’helper conferma che il servizio ibrido è irraggiungibile e il drone continua a comunicare. Il programma avvia quindi il servizio ibrido e segnala a QSNO che il server è tornato in ascolto.
+
+QSNO conserva l’allarme, rilegge la regola sullo switch e ritenta l’ibrido con una nuova versione della policy. La pagina mostra **Ripristino confermato** al primo ACK applicativo valido sulla nuova connessione `X25519MLKEM768`. Il rapporto confronta i contatori di scarto prima e dopo la ripresa, registra le risposte del drone sulla stessa connessione e misura il tempo fra il ritorno in ascolto e l’ACK usando l’orologio monotono della VM. Per questa prova bastano le dipendenze del collaudo Mininet già installate.
+
 ### Seguire l'incidente sulla mappa
 
 Per una prova di allarme, **Percorso dell’incidente** mostra i passaggi osservati. La traccia rosa collega il punto di osservazione, Suricata e QSNO quando il run usa l'IDS. La barriera rossa sul canale classico rimane visibile quando si apre il canale ibrido. La risposta del drone viene mostrata come continuità solo se appartiene alla connessione osservata prima dell'allarme.

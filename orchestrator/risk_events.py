@@ -14,7 +14,8 @@ from .policy import AdaptivePolicy
 
 
 def process_events(lines, run_id, target, client, server, block, send=apply_profile, *,
-                   minimum="CLASSIC", battery=100, network="nominal", stability_seconds=10):
+                   minimum="CLASSIC", battery=100, network="nominal", stability_seconds=10,
+                   confirm_block=None):
     if not math.isfinite(stability_seconds) or stability_seconds < 0:
         raise ValueError("La stabilizzazione richiede una durata finita e non negativa")
     policy = AdaptivePolicy()
@@ -25,6 +26,7 @@ def process_events(lines, run_id, target, client, server, block, send=apply_prof
     last_telemetry = None
     pending_action = None
     pending_since_ns = 0
+    recovery_pending = False
     for line in lines:
         # La riga è disponibile al lettore. Il timestamp del monitor ha un'altra origine.
         received_ns = time.monotonic_ns()
@@ -45,7 +47,7 @@ def process_events(lines, run_id, target, client, server, block, send=apply_prof
             if not IDENTIFIER.fullmatch(event_id) or not event["source"].strip():
                 raise ValueError("ID evento o sorgente non validi")
             severity = event["severity"]
-            if event["target_id"] != target or severity not in ("high", "low", "reset", "telemetry"):
+            if event["target_id"] != target or severity not in ("high", "low", "reset", "telemetry", "service_ready"):
                 raise ValueError("Target o tipo di evento non valido")
             stamp = event["timestamp"]
             when = datetime.fromisoformat(stamp[:-1] + "+00:00" if stamp.endswith("Z") else stamp)
@@ -63,6 +65,13 @@ def process_events(lines, run_id, target, client, server, block, send=apply_prof
             seen[event_id] = (event, version)
             yield {"event_id": event_id, "event_status": "REJECTED", "detail": "Reset anteriore all'allarme"}
             continue
+        retry = severity == "service_ready"
+        if retry and (not recovery_pending or target not in policy.active_alarms
+                      or when < last_high or confirm_block is None):
+            seen[event_id] = (event, version)
+            yield {"event_id": event_id, "event_status": "REJECTED",
+                   "detail": "Nessun ripristino ibrido in attesa di verifica"}
+            continue
         if severity == "high":
             last_high = max(last_high, when) if last_high else when
         if severity in ("high", "reset"):
@@ -73,7 +82,7 @@ def process_events(lines, run_id, target, client, server, block, send=apply_prof
                 yield {"event_id": event_id, "event_status": "REJECTED", "detail": "Campione obsoleto"}
                 continue
             last_telemetry = when
-        decision = policy.decide(target, "low" if telemetry else severity, minimum_profile=minimum,
+        decision = policy.decide(target, "low" if telemetry or retry else severity, minimum_profile=minimum,
                                  battery_pct=event.get("battery_pct", battery),
                                  network=event.get("network", network),
                                  client_profiles=client, server_profiles=server)
@@ -105,15 +114,18 @@ def process_events(lines, run_id, target, client, server, block, send=apply_prof
                     continue
             pending_action = None
             battery, network = event["battery_pct"], event["network"]
-        if severity != "high" and required_action == previous_decision:
+        if severity not in ("high", "service_ready") and required_action == previous_decision:
             seen[event_id] = (event, version)
             yield dict(info, policy_version=version, desired_profile=decision["desired_profile"],
                        sdn_action="keep", helper_requested=False)
             continue
         version += 1
         seen[event_id] = (event, version)
-        result = apply_decision(decision, run_id, event_id, version, block, send,
+        result = apply_decision(decision, run_id, event_id, version, confirm_block if retry else block, send,
                                 event_received_ns=received_ns)
+        if not retry or result["helper_requested"]:
+            recovery_pending = (info["alarm_active"] and result["desired_profile"] == "HYBRID"
+                                and result["helper_requested"] and result["outcome"] == "BLOCKED")
         previous_decision = required_action if result["sdn"] == "RULE_VERIFIED" else None
         yield {**info, **result}
 
@@ -134,6 +146,7 @@ def main():
     live.add_argument("--network", choices=("nominal", "degraded"), default="nominal")
     live.add_argument("--stability-seconds", type=float, default=10)
     args = parser.parse_args()
+    confirm_block = None
     if args.mode in ("example", "reset-example", "telemetry-example"):
         with EXAMPLES.open(encoding="utf-8") as source:
             cases = {s["name"]: s for s in json.load(source)["scenarios"]}
@@ -184,7 +197,7 @@ def main():
         if not IDENTIFIER.fullmatch(args.run_id) or args.run_id in (".", ".."):
             parser.error("run_id non valido")
         try:
-            from controller.sdn_client import set_classic_block as block
+            from controller.sdn_client import confirm_classic_block as confirm_block, set_classic_block as block
         except ModuleNotFoundError:
             parser.error("Aggiungi il worktree SDN a PYTHONPATH")
         lines, target, run_id = sys.stdin, args.target, args.run_id
@@ -196,6 +209,7 @@ def main():
             parser.error("La stabilizzazione richiede una durata finita e non negativa")
     for result in process_events(lines, run_id, target, client, server, block, send,
                                  minimum=minimum, battery=battery, network=network,
+                                 confirm_block=confirm_block,
                                  stability_seconds=getattr(args, "stability_seconds", 10)):
         print(json.dumps(dict(result, mode=args.mode)), flush=True)
 

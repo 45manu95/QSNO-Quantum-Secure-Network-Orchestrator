@@ -319,6 +319,8 @@ export class NetworkScene {
       this.pulse(new THREE.LineCurve3(this.tap, location("ids", 0.23)), "alert");
     } else if (event.kind === "input" && event.source === "suricata" && event.severity === "high") {
       this.pulse(flowPath(["ids", "qsno"]), "alert");
+    } else if (event.kind === "input" && event.severity === "service_ready") {
+      this.pulse(flowPath(["qsno", "ryu", "switch"]), "control");
     }
   }
 

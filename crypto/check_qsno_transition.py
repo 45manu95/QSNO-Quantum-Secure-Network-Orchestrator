@@ -229,7 +229,8 @@ def verify_battery_drop(output, drive, report):
     report["iot"] = verify_continuity(iot_path, "CLASSIC", iot_before)
 
 
-def verify_alarm_scenario(output, run_id, drive, call, probe, report, trace=None, detect=None):
+def verify_alarm_scenario(output, run_id, drive, call, probe, report, trace=None, detect=None,
+                          restore_hybrid=None):
     paths = {target: output / (target + "-events.jsonl") for target in ("iot", "drone")}
 
     drone_start, = drive("drone", [event("drone", "low", "drone-start")])
@@ -249,6 +250,8 @@ def verify_alarm_scenario(output, run_id, drive, call, probe, report, trace=None
             next_event = event("iot", "high", observed["event_id"], source="suricata")
         report["alarm_injected_ns"] = time.monotonic_ns()
         yield next_event
+        if restore_hybrid is not None:
+            yield event("iot", "service_ready", "iot-hybrid-restored")
 
     iot = drive("iot", iot_events())
     iot_start = next(iot)
@@ -257,7 +260,7 @@ def verify_alarm_scenario(output, run_id, drive, call, probe, report, trace=None
     drone_before = wait_for_acks(paths["drone"], "CLASSIC", 3)
 
     alarm = next(iot)
-    hybrid_unavailable = report["scenario"] == "hybrid-unavailable"
+    hybrid_unavailable = report["scenario"] in ("hybrid-unavailable", "hybrid-recovery")
     verify_decision(report, alarm, "iot", "BLOCKED" if hybrid_unavailable else "HYBRID_ACTIVE", "block")
     received_ns = alarm.get("event_received_monotonic_ns")
     if (alarm.get("event_status") != "PROCESSED" or alarm.get("severity") != "high"
@@ -299,6 +302,44 @@ def verify_alarm_scenario(output, run_id, drive, call, probe, report, trace=None
                 (entry["profile"] == "HYBRID" or entry["monotonic_ns"] >= blocked_ns))
                for entry in events):
             raise RuntimeError("L'IoT ha ricevuto ACK incompatibili con il blocco atteso.")
+        if restore_hybrid is not None:
+            outage = report["iot"]
+            drone_during_outage = report["drone"]["after"]
+            ready_ns = restore_hybrid()
+            if trace:
+                trace.publish("iot", "service_ready", ready_ns, profile="HYBRID")
+            retry = next(iot)
+            verify_decision(report, retry, "iot", "HYBRID_ACTIVE", "block")
+            if (retry["severity"] != "service_ready" or not retry["alarm_active"]
+                    or retry["policy_version"] != alarm["policy_version"] + 1):
+                raise RuntimeError("Il nuovo tentativo non è legato alla policy di rischio attiva.")
+
+            restored = verify_iot_switch(paths["iot"], retry, ready_ns, len(iot_before))
+            first = restored["first_hybrid_ack"]
+            retry_ns = retry["event_received_monotonic_ns"]
+            if (not blocked_ns < drone_during_outage["monotonic_ns"] < ready_ns <= retry_ns < first["monotonic_ns"]
+                    or retry["helper"].get("connection_id") != first["connection_id"]
+                    or restored["last_classic_ack"]["monotonic_ns"] >= blocked_ns):
+                raise RuntimeError("Tempi o connessioni incompatibili con il ripristino atteso.")
+
+            recovery = {"blocked_state": outage["final_state"], "blocked_observed_monotonic_ns": blocked_ns,
+                        "drone_ack_during_outage": drone_during_outage, "service_ready_monotonic_ns": ready_ns,
+                        "retry_event_received_monotonic_ns": retry_ns, "first_hybrid_ack": first,
+                        "blocked_to_first_hybrid_ack_ms": (first["monotonic_ns"] - blocked_ns) / 1e6,
+                        "ready_to_first_hybrid_ack_ms": restored["injection_to_ack_ms"],
+                        "retry_to_first_hybrid_ack_ms": restored["event_to_first_hybrid_ack_ms"]}
+            report["recovery"] = recovery
+            report["iot"] = restored
+            if probe is not None:
+                after = probe()
+                recovery["classic_probe_after"] = after
+                if (not after["verified"] or
+                        after["drop_packets_before"] < report["iot_classic_probe"]["drop_packets_after"]):
+                    raise RuntimeError("Il contatore della regola non conferma il blocco dopo il ripristino.")
+            report["drone"] = verify_continuity(paths["drone"], "CLASSIC", drone_before)
+            if any(row["event"] == "ack" and row["connection_id"] != report["drone"]["connection_id"]
+                   for row in read_events(paths["drone"])):
+                raise RuntimeError("Il drone ha cambiato connessione durante la prova di ripristino.")
 
 
 def launch(args, log, node=None):
@@ -370,22 +411,32 @@ def run_components(args, output, binary, risk_events, helper_status, report, sta
     directory = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="switch-", dir=str(base))))
     run_id = directory.name
     report["run_id"] = run_id
-    ports = {}
-    for name, profile in PROFILES.items():
+    def start_server(name, port):
         log = output / (name + "-server.log")
+        node = network.get("h_server") if network is not None else None
+        argv = [str(binary), "serve", PROFILES[name]["group"], host, str(port), str(args.cert), str(args.key)]
+        stack.callback(stop_owned, launch(argv, log, node))
+        return wait_until(lambda: server_port(log), "avvio del server " + name)
+
+    ports = {}
+    reserved = None
+    for name, profile in PROFILES.items():
         port = profile["port"] if network is not None else 0
-        if name == "hybrid" and args.scenario == "hybrid-unavailable":
+        if name == "hybrid" and args.scenario in ("hybrid-unavailable", "hybrid-recovery"):
             if network is None:
-                # Reserve the chosen loopback port without listening on it.
                 reserved = stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_STREAM))
                 reserved.bind((host, 0))
                 port = reserved.getsockname()[1]
             ports[name] = port
-            continue
-        node = network.get("h_server") if network is not None else None
-        argv = [str(binary), "serve", profile["group"], host, str(port), str(args.cert), str(args.key)]
-        stack.callback(stop_owned, launch(argv, log, node))
-        ports[name] = wait_until(lambda: server_port(log), "avvio del server " + name)
+        else:
+            ports[name] = start_server(name, port)
+
+    def restore_hybrid():
+        if reserved is not None:
+            reserved.close()
+        if start_server("hybrid", ports["hybrid"]) != ports["hybrid"]:
+            raise RuntimeError("Il servizio ibrido è ripartito sulla porta sbagliata.")
+        return time.monotonic_ns()
 
     targets = (args.target,) if args.strategy else ("iot", "drone")
     for target in targets:
@@ -427,6 +478,9 @@ def run_components(args, output, binary, risk_events, helper_status, report, sta
             trace.publish(target, "rule_verified", action=rule["action"])
         return rule
 
+    def confirm_block(target, blocked):
+        return sdn.confirm_classic_block(target, blocked) if sdn is not None else block(target, blocked)
+
     def packet_count():
         cookie = sdn.CLIENTS["iot"]["cookie"]
         flow, = [rule for rule in sdn.get_switch_flows() if rule.get("cookie") == cookie]
@@ -443,7 +497,8 @@ def run_components(args, output, binary, risk_events, helper_status, report, sta
     def drive(target, events, *, battery=25, **options):
         lines = trace.inputs(target, events) if trace else events
         results = risk_events.process_events(lines, run_id, target, CAPABILITIES, CAPABILITIES,
-                                             block, send, battery=battery, network=args.profile, **options)
+                                             block, send, battery=battery, network=args.profile,
+                                             confirm_block=confirm_block, **options)
         return trace.decisions(results) if trace else results
 
     detect = None
@@ -470,7 +525,7 @@ def run_components(args, output, binary, risk_events, helper_status, report, sta
         verify_battery_drop(output, drive, report)
     else:
         verify_alarm_scenario(output, run_id, drive, call, probe if network is not None else None, report, trace,
-                              detect)
+                              detect, restore_hybrid if args.scenario == "hybrid-recovery" else None)
 
 
 def run(args):
@@ -570,7 +625,8 @@ def run(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=("loopback", "mininet"), required=True)
-    parser.add_argument("--scenario", choices=("transition", "hybrid-unavailable", "battery-drop", "ids-alert"),
+    parser.add_argument("--scenario", choices=("transition", "hybrid-unavailable", "battery-drop", "ids-alert",
+                                               "hybrid-recovery"),
                         default="transition")
     parser.add_argument("--strategy", choices=qsno_campaign.STRATEGIES)
     parser.add_argument("--target", choices=qsno_campaign.TARGETS, default="iot")

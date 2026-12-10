@@ -42,25 +42,41 @@ function incidentFrames(events: ReplayEvent[]): Frame[] {
   if (!rule) return frames;
   frames.push({ id: "rule", title: "Regola verificata", event: rule, focus: ["ryu", "switch", target], zoom: 1.14,
     detail: "La regola osservata sullo switch blocca il traffico classico di quel dispositivo verso il server." });
+  const blocked = events.find(event => event.kind === "state_observed" && event.target_id === target
+    && event.elapsed_ms >= rule.elapsed_ms);
+  if (blocked) {
+    frames.push({ id: "blocked", title: "Blocco confermato", event: blocked, focus: [target, "switch"], zoom: 1.15,
+      detail: "L’helper conferma che il dispositivo resta bloccato. La regola per il classico è ancora visibile." });
+  }
+  const ready = blocked && events.find(event => event.kind === "service_ready" && event.target_id === target
+    && event.elapsed_ms >= blocked.elapsed_ms);
+  if (ready) {
+    frames.push({ id: "ready", title: "Servizio ibrido in ascolto", event: ready, focus: ["server", "qsno"], zoom: 1.12,
+      detail: "Il server è pronto a ricevere connessioni sulla porta ibrida. Il sensore attende ancora la prima risposta." });
+  }
+  const retry = ready && events.find(event => event.kind === "input" && event.severity === "service_ready"
+    && event.target_id === target && event.elapsed_ms >= ready.elapsed_ms);
+  if (retry?.kind === "input") {
+    frames.push({ id: "retry", title: "Nuovo tentativo ibrido", event: retry, focus: ["qsno", "switch", target], zoom: 1.12,
+      detail: "L’allarme è attivo. QSNO verifica il blocco del classico e richiede una nuova connessione ibrida." });
+  }
   const opening = events.find(event => event.kind === "channel_opened" && event.target_id === target
-    && event.profile === "HYBRID" && event.group === "X25519MLKEM768" && event.elapsed_ms >= rule.elapsed_ms);
+    && event.profile === "HYBRID" && event.group === "X25519MLKEM768"
+    && event.elapsed_ms >= (retry ?? rule).elapsed_ms
+    && (!blocked || (retry?.kind === "input" && event.policy_id === retry.event_id)));
   const response = opening?.kind === "channel_opened" ? events.find(event => event.kind === "ack"
     && event.target_id === target && event.elapsed_ms >= opening.elapsed_ms && event.profile === "HYBRID"
     && event.group === opening.group && event.connection_id === opening.connection_id
     && event.policy_id === opening.policy_id && event.policy_version === opening.policy_version) : undefined;
-  const blocked = events.find(event => event.kind === "state_observed" && event.target_id === target
-    && event.elapsed_ms >= rule.elapsed_ms);
   if (opening?.kind === "channel_opened") {
     frames.push({ id: "opening", title: "Canale ibrido aperto", event: opening, focus: [target, "switch", "server"], zoom: 1.09,
       detail: "L’helper apre una nuova connessione e osserva il gruppo " + opening.group + "." });
   }
   if (response?.kind === "ack") {
-    frames.push({ id: "response", title: "Risposta ibrida", event: response, focus: [target, "switch", "server"], zoom: 1.09,
-      detail: `Il server conferma il messaggio ${response.sequence} sulla nuova connessione, ${formatMs(response.elapsed_ms - high.elapsed_ms)} dopo l’allarme.` });
-  }
-  if (blocked) {
-    frames.push({ id: "blocked", title: "Blocco confermato", event: blocked, focus: [target, "switch"], zoom: 1.15,
-      detail: "L’helper conferma che il dispositivo resta bloccato. La regola per il classico è ancora visibile." });
+    const elapsed = formatMs(response.elapsed_ms - (retry ?? high).elapsed_ms);
+    frames.push({ id: "response", title: retry ? "Ripristino confermato" : "Risposta ibrida",
+      event: response, focus: [target, "switch", "server"], zoom: 1.09,
+      detail: `Il server conferma il messaggio ${response.sequence} sulla nuova connessione, ${elapsed} dopo ${retry ? "il nuovo tentativo" : "l’allarme"}.` });
   }
   const outcome = response ?? blocked;
   const continuity = outcome && otherInitial?.kind === "ack" ? events.find(event => event.kind === "ack"
@@ -140,7 +156,7 @@ export function installIncident(draw: (run: LiveRun, frame: Frame | undefined, r
         shown = undefined;
       }
       latest = run;
-      panel.hidden = !["transition", "ids-alert", "hybrid-unavailable"].includes(run.scenario);
+      panel.hidden = !["transition", "ids-alert", "hybrid-unavailable", "hybrid-recovery"].includes(run.scenario);
       frames = panel.hidden ? [] : incidentFrames(run.events);
       const signature = frames.map(frame => frame.id).join(":");
       if (signature !== keys) {
