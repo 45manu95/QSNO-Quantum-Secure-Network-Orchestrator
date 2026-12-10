@@ -1,11 +1,10 @@
-# QSNO · Demo offline
+# La demo offline di QSNO
 
-1. Estrai l'intera cartella **QSNO-Demo**.
-2. Verifica che il computer abbia Python 3.8 o successivo.
-3. Apri **Avvia-su-Mac.command** su macOS o **Avvia-su-Windows.cmd** su Windows. La pagina si apre nel browser predefinito. Puoi usare anche l'indirizzo che compare nella finestra di avvio.
-4. Lascia aperta la finestra di avvio durante la demo. Premi Ctrl+C in quella finestra per concludere.
+1. Estrai la cartella **QSNO-Demo**. Sul computer serve Python 3.8 o successivo.
+2. Apri **Avvia-su-Mac.command** su macOS o **Avvia-su-Windows.cmd** su Windows. La pagina si apre nel browser. Puoi aprire anche l’indirizzo che vedi nella finestra di avvio.
+3. Lascia aperta quella finestra durante la demo. Quando hai finito, premi **Ctrl+C** lì dentro.
 
-Nel browser trovi tre scenari registrati sulla VM Mininet e una **Prova libera**. La prova libera usa la policy QSNO per spiegare in italiano quale profilo viene richiesto quando cambi batteria, rete, dispositivo o allarme. La sezione **Dettagli della prova** dei replay permette di scaricare i rapporti registrati. **Schema** mantiene la riproduzione e i controlli quando la vista 3D è indisponibile.
+Nel browser trovi tre prove registrate sulla VM. Da **Dettagli della prova** puoi scaricare i loro rapporti. Apri **Prova libera** per cambiare batteria, rete, dispositivo o allarme e vedere quale profilo sceglierebbe QSNO. Con **Schema** puoi seguire le stesse prove in 2D.
 
 La demo usa un servizio sul tuo computer. Grafica, rapporti e policy sono inclusi nella cartella estratta. `manifest.json` riporta la revisione del progetto e le impronte dei file. La cartella `licenses` contiene le licenze dei componenti utilizzati nel browser.
 
