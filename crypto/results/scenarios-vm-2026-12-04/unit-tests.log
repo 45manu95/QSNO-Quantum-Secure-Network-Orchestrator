@@ -1,0 +1,27 @@
+test_contract_examples (test_helper_result.HelperResultTests) ... ok
+test_no_reply_is_unknown (test_helper_result.HelperResultTests) ... ok
+test_wrong_request_or_incomplete_evidence_is_unknown (test_helper_result.HelperResultTests) ... ok
+test_alarm_latched_until_reset (test_policy_events.EventTests) ... ok
+test_duplicate_and_conflicting_id (test_policy_events.EventTests) ... ok
+test_no_helper_after_sdn_error (test_policy_events.EventTests) ... ok
+test_unsupported_peer (test_policy_events.EventTests) ... ok
+test_wrong_target (test_policy_events.EventTests) ... ok
+test_selection_matrix (test_policy_events.PolicyTests) ... ok
+test_block_appears_after_first_read (test_sdn_client.VerifyClassicBlockTests) ... ok
+test_correct_block_is_accepted (test_sdn_client.VerifyClassicBlockTests) ... ok
+test_missing_block_is_rejected (test_sdn_client.VerifyClassicBlockTests) ... ok
+test_read_failure_is_not_success (test_sdn_client.VerifyClassicBlockTests) ... ok
+test_unblock_fails_if_rule_remains (test_sdn_client.VerifyClassicBlockTests) ... ok
+test_unblock_ignores_other_client_cookie (test_sdn_client.VerifyClassicBlockTests) ... ok
+test_wrong_port_is_rejected (test_sdn_client.VerifyClassicBlockTests) ... ok
+test_wrong_rules_are_rejected (test_sdn_client.VerifyClassicBlockTests) ... ok
+test_alarm_interrupts_pending_change_and_stays_latched (test_telemetry.TelemetryTests) ... ok
+test_invalid_stale_duplicate_and_future_sender_time_do_not_confirm (test_telemetry.TelemetryTests) ... ok
+test_network_and_minimum (test_telemetry.TelemetryTests) ... ok
+test_return_to_original_conditions_restarts_window (test_telemetry.TelemetryTests) ... ok
+test_switch_after_two_confirming_samples (test_telemetry.TelemetryTests) ... ok
+
+----------------------------------------------------------------------
+Ran 22 tests in 0.012s
+
+OK

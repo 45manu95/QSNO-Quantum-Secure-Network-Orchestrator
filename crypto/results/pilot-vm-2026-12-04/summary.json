@@ -1,0 +1,255 @@
+{
+  "seed": 20261204,
+  "planned": 12,
+  "order": [
+    {
+      "repetition": 1,
+      "strategy": "fixed-classic",
+      "target": "drone",
+      "profile": "nominal"
+    },
+    {
+      "repetition": 1,
+      "strategy": "fixed-hybrid",
+      "target": "iot",
+      "profile": "nominal"
+    },
+    {
+      "repetition": 1,
+      "strategy": "fixed-classic",
+      "target": "drone",
+      "profile": "degraded"
+    },
+    {
+      "repetition": 1,
+      "strategy": "adaptive",
+      "target": "iot",
+      "profile": "nominal"
+    },
+    {
+      "repetition": 1,
+      "strategy": "adaptive",
+      "target": "iot",
+      "profile": "degraded"
+    },
+    {
+      "repetition": 1,
+      "strategy": "fixed-hybrid",
+      "target": "drone",
+      "profile": "nominal"
+    },
+    {
+      "repetition": 1,
+      "strategy": "adaptive",
+      "target": "drone",
+      "profile": "nominal"
+    },
+    {
+      "repetition": 1,
+      "strategy": "fixed-classic",
+      "target": "iot",
+      "profile": "degraded"
+    },
+    {
+      "repetition": 1,
+      "strategy": "fixed-hybrid",
+      "target": "iot",
+      "profile": "degraded"
+    },
+    {
+      "repetition": 1,
+      "strategy": "fixed-classic",
+      "target": "iot",
+      "profile": "nominal"
+    },
+    {
+      "repetition": 1,
+      "strategy": "fixed-hybrid",
+      "target": "drone",
+      "profile": "degraded"
+    },
+    {
+      "repetition": 1,
+      "strategy": "adaptive",
+      "target": "drone",
+      "profile": "degraded"
+    }
+  ],
+  "attempts": [
+    {
+      "repetition": 1,
+      "strategy": "fixed-classic",
+      "target": "drone",
+      "profile": "nominal",
+      "directory": "001-fixed-classic-drone-nominal",
+      "status": "passed",
+      "exit_code": 0,
+      "run_id": "switch-ijyz5u0p",
+      "error": null,
+      "post_alarm_conformant": false,
+      "event_to_first_hybrid_ack_ms": null,
+      "ack_gap_ms": null
+    },
+    {
+      "repetition": 1,
+      "strategy": "fixed-hybrid",
+      "target": "iot",
+      "profile": "nominal",
+      "directory": "002-fixed-hybrid-iot-nominal",
+      "status": "passed",
+      "exit_code": 0,
+      "run_id": "switch-dn06ul1n",
+      "error": null,
+      "post_alarm_conformant": true,
+      "event_to_first_hybrid_ack_ms": null,
+      "ack_gap_ms": null
+    },
+    {
+      "repetition": 1,
+      "strategy": "fixed-classic",
+      "target": "drone",
+      "profile": "degraded",
+      "directory": "003-fixed-classic-drone-degraded",
+      "status": "passed",
+      "exit_code": 0,
+      "run_id": "switch-4902tjhj",
+      "error": null,
+      "post_alarm_conformant": false,
+      "event_to_first_hybrid_ack_ms": null,
+      "ack_gap_ms": null
+    },
+    {
+      "repetition": 1,
+      "strategy": "adaptive",
+      "target": "iot",
+      "profile": "nominal",
+      "directory": "004-adaptive-iot-nominal",
+      "status": "passed",
+      "exit_code": 0,
+      "run_id": "switch-2lqnuixb",
+      "error": null,
+      "post_alarm_conformant": true,
+      "event_to_first_hybrid_ack_ms": 129.973999,
+      "ack_gap_ms": 465.54357
+    },
+    {
+      "repetition": 1,
+      "strategy": "adaptive",
+      "target": "iot",
+      "profile": "degraded",
+      "directory": "005-adaptive-iot-degraded",
+      "status": "passed",
+      "exit_code": 0,
+      "run_id": "switch-ppn39mmb",
+      "error": null,
+      "post_alarm_conformant": true,
+      "event_to_first_hybrid_ack_ms": 514.410456,
+      "ack_gap_ms": 1010.071637
+    },
+    {
+      "repetition": 1,
+      "strategy": "fixed-hybrid",
+      "target": "drone",
+      "profile": "nominal",
+      "directory": "006-fixed-hybrid-drone-nominal",
+      "status": "passed",
+      "exit_code": 0,
+      "run_id": "switch-wz0aillo",
+      "error": null,
+      "post_alarm_conformant": true,
+      "event_to_first_hybrid_ack_ms": null,
+      "ack_gap_ms": null
+    },
+    {
+      "repetition": 1,
+      "strategy": "adaptive",
+      "target": "drone",
+      "profile": "nominal",
+      "directory": "007-adaptive-drone-nominal",
+      "status": "passed",
+      "exit_code": 0,
+      "run_id": "switch-ct2w_lq2",
+      "error": null,
+      "post_alarm_conformant": true,
+      "event_to_first_hybrid_ack_ms": 73.737783,
+      "ack_gap_ms": 351.418931
+    },
+    {
+      "repetition": 1,
+      "strategy": "fixed-classic",
+      "target": "iot",
+      "profile": "degraded",
+      "directory": "008-fixed-classic-iot-degraded",
+      "status": "passed",
+      "exit_code": 0,
+      "run_id": "switch-hmucuswl",
+      "error": null,
+      "post_alarm_conformant": false,
+      "event_to_first_hybrid_ack_ms": null,
+      "ack_gap_ms": null
+    },
+    {
+      "repetition": 1,
+      "strategy": "fixed-hybrid",
+      "target": "iot",
+      "profile": "degraded",
+      "directory": "009-fixed-hybrid-iot-degraded",
+      "status": "passed",
+      "exit_code": 0,
+      "run_id": "switch-nhbxp8qs",
+      "error": null,
+      "post_alarm_conformant": true,
+      "event_to_first_hybrid_ack_ms": null,
+      "ack_gap_ms": null
+    },
+    {
+      "repetition": 1,
+      "strategy": "fixed-classic",
+      "target": "iot",
+      "profile": "nominal",
+      "directory": "010-fixed-classic-iot-nominal",
+      "status": "passed",
+      "exit_code": 0,
+      "run_id": "switch-02zae19p",
+      "error": null,
+      "post_alarm_conformant": false,
+      "event_to_first_hybrid_ack_ms": null,
+      "ack_gap_ms": null
+    },
+    {
+      "repetition": 1,
+      "strategy": "fixed-hybrid",
+      "target": "drone",
+      "profile": "degraded",
+      "directory": "011-fixed-hybrid-drone-degraded",
+      "status": "passed",
+      "exit_code": 0,
+      "run_id": "switch-7r260cp2",
+      "error": null,
+      "post_alarm_conformant": true,
+      "event_to_first_hybrid_ack_ms": null,
+      "ack_gap_ms": null
+    },
+    {
+      "repetition": 1,
+      "strategy": "adaptive",
+      "target": "drone",
+      "profile": "degraded",
+      "directory": "012-adaptive-drone-degraded",
+      "status": "passed",
+      "exit_code": 0,
+      "run_id": "switch-ho9y32rc",
+      "error": null,
+      "post_alarm_conformant": true,
+      "event_to_first_hybrid_ack_ms": 430.628965,
+      "ack_gap_ms": 453.447152
+    }
+  ],
+  "mode": "mininet",
+  "interval_ms": 500,
+  "message_bytes": 1024,
+  "duration_s": 20,
+  "alarm_at_s": 10,
+  "status": "complete",
+  "passed": 12
+}

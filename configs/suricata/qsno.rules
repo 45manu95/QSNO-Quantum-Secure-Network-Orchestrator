@@ -1,0 +1,1 @@
+alert udp 10.0.0.2 any -> 10.0.0.1 4545 (msg:"QSNO lab checkpoint"; content:"QSNO-LAB-CHECKPOINT"; dsize:19; sid:1004201; rev:1;)

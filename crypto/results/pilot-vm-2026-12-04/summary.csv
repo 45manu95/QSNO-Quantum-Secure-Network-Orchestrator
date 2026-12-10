@@ -1,0 +1,13 @@
+strategy,target,network,run_id,status,conformant,first_open_ms,reaction_ms,ack_gap_ms,classic_acks_after_alarm,pre_alarm_acks,post_alarm_acks,unconfirmed,error
+fixed-classic,drone,nominal,switch-ijyz5u0p,passed,False,77.529373,,,18,19,18,0,
+fixed-hybrid,iot,nominal,switch-dn06ul1n,passed,True,79.371994,,,0,20,19,0,
+fixed-classic,drone,degraded,switch-4902tjhj,passed,False,276.839538,,,19,20,19,0,
+adaptive,iot,nominal,switch-2lqnuixb,passed,True,85.338902,129.973999,465.54357,0,20,20,0,
+adaptive,iot,degraded,switch-ppn39mmb,passed,True,284.186888,514.410456,1010.071637,0,20,19,2,
+fixed-hybrid,drone,nominal,switch-wz0aillo,passed,True,61.081106,,,0,19,20,0,
+adaptive,drone,nominal,switch-ct2w_lq2,passed,True,79.376024,73.737783,351.418931,0,20,20,0,
+fixed-classic,iot,degraded,switch-hmucuswl,passed,False,690.80203,,,19,21,19,0,
+fixed-hybrid,iot,degraded,switch-nhbxp8qs,passed,True,457.792484,,,0,20,19,0,
+fixed-classic,iot,nominal,switch-02zae19p,passed,False,65.931231,,,19,20,19,0,
+fixed-hybrid,drone,degraded,switch-7r260cp2,passed,True,381.912887,,,0,21,19,1,
+adaptive,drone,degraded,switch-ho9y32rc,passed,True,357.560821,430.628965,453.447152,0,20,20,0,
