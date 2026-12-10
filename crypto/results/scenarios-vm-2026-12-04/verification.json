@@ -1,0 +1,51 @@
+{
+  "project_commit": "eb40d6290fb681dc29ff426c3349cd2bca03ecbd",
+  "unit_tests": 22,
+  "mode": "mininet",
+  "cleanup_verified": true,
+  "cases": {
+    "transition": {
+      "run_id": "switch-i33x_rkk",
+      "outcome": "HYBRID_ACTIVE",
+      "unchanged_target": "drone",
+      "unchanged_ack": [
+        3,
+        9
+      ],
+      "dropped_packets": [
+        6,
+        9
+      ],
+      "reaction_ms": 101.616109
+    },
+    "hybrid-unavailable": {
+      "run_id": "switch-6xadd0fb",
+      "outcome": "BLOCKED",
+      "unchanged_target": "drone",
+      "unchanged_ack": [
+        3,
+        7
+      ],
+      "dropped_packets": [
+        3,
+        8
+      ],
+      "reaction_ms": null
+    },
+    "battery-drop": {
+      "run_id": "switch-p_e1er8o",
+      "outcome": "CLASSIC_ACTIVE",
+      "unchanged_target": "iot",
+      "unchanged_ack": [
+        3,
+        26
+      ],
+      "sample_interval_ms": 10021.403087,
+      "reaction_ms": 71.283862,
+      "ack_gap_ms": 627.42443,
+      "ack_while_pending": 4,
+      "last_hybrid_ack": 21,
+      "first_classic_ack": 23
+    }
+  }
+}

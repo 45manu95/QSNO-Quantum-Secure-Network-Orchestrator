@@ -1,0 +1,93 @@
+name: Collaudo QSNO
+
+on:
+  pull_request:
+    branches: [develop]
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qsno-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  demo:
+    name: Demo offline · ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: demo/package-lock.json
+      - name: Installa Suricata per verificare la regola del laboratorio
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends suricata
+          suricata -V
+      - name: Test di policy e SDN
+        run: python -B -m unittest discover -s tests -v
+      - name: Verifica la cattura live di Suricata in una rete isolata
+        if: runner.os == 'Linux'
+        run: |
+          namespace="qsno-ids-${GITHUB_RUN_ID}"
+          sudo ip netns add "$namespace"
+          trap 'sudo ip netns delete "$namespace"' EXIT
+          sudo ip -n "$namespace" link set lo up
+          sudo ip -n "$namespace" addr add 10.0.0.1/32 dev lo
+          sudo ip -n "$namespace" addr add 10.0.0.2/32 dev lo
+          sudo ip netns exec "$namespace" env QSNO_IDS_LIVE_TEST=1 \
+            python3 -B -m unittest discover -s tests -p test_suricata_ids.py -v
+      - name: Ricalcola i risultati delle 360 prove Mininet
+        if: runner.os == 'Linux'
+        run: |
+          python -B crypto/analyze_qsno_campaign.py \
+            crypto/results/block-120-vm-2026-12-04/raw.tar.gz \
+            crypto/results/campaign-360-vm-2026-12-04/block-02.tar.gz \
+            crypto/results/campaign-360-vm-2026-12-04/block-03.tar.gz \
+            --output "$RUNNER_TEMP/qsno-campaign"
+          cmp "$RUNNER_TEMP/qsno-campaign/trials.csv" crypto/results/campaign-360-vm-2026-12-04/trials.csv
+          cmp "$RUNNER_TEMP/qsno-campaign/by_condition.csv" crypto/results/campaign-360-vm-2026-12-04/by_condition.csv
+      - name: Confronta i tre replay con i log originali
+        if: runner.os == 'Linux'
+        run: |
+          mkdir "$RUNNER_TEMP/qsno-replays"
+          for scenario in transition battery-drop hybrid-unavailable; do
+            python -B -m demo.build_replay "crypto/results/scenarios-vm-2026-12-04/$scenario" \
+              --output "$RUNNER_TEMP/qsno-replays/$scenario.json"
+            cmp "$RUNNER_TEMP/qsno-replays/$scenario.json" "demo/replays/$scenario.json"
+          done
+      - name: Dipendenze della demo
+        run: npm --prefix demo ci
+      - name: Chromium con dipendenze su Linux
+        if: runner.os == 'Linux'
+        working-directory: demo
+        run: npx playwright install --with-deps chromium
+      - name: Chromium su Mac e Windows
+        if: runner.os != 'Linux'
+        working-directory: demo
+        run: npx playwright install chromium
+      - name: Compila e prepara il pacchetto offline
+        run: |
+          npm --prefix demo run build
+          python -B demo/package_offline.py --output demo/release/QSNO-Demo-Offline.zip
+      - name: Verifica il pacchetto estratto
+        run: python -B demo/tests/portable.py demo/release/QSNO-Demo-Offline.zip
+      - name: Conserva il pacchetto collaudato
+        uses: actions/upload-artifact@v6
+        with:
+          name: qsno-offline-${{ matrix.os }}
+          path: demo/release/QSNO-Demo-Offline.zip

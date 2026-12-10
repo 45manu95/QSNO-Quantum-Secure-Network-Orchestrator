@@ -1,0 +1,39 @@
+{
+  "project_commit": "1ecaa50fc82761cf582fcb4a984ab4b26fee12cc",
+  "unit_tests": 22,
+  "mode": "mininet",
+  "cleanup_verified": true,
+  "cases": {
+    "transition": {
+      "run_id": "switch-a90q52p6",
+      "drone_ack": [
+        3,
+        8
+      ],
+      "dropped_packets": [
+        3,
+        7
+      ],
+      "outcome": "HYBRID_ACTIVE",
+      "reaction_ms": 170.383763,
+      "ack_gap_ms": 568.74686,
+      "iot_ack": [
+        3,
+        4
+      ]
+    },
+    "hybrid-unavailable": {
+      "run_id": "switch-v50fxezj",
+      "drone_ack": [
+        3,
+        8
+      ],
+      "dropped_packets": [
+        3,
+        8
+      ],
+      "outcome": "BLOCKED",
+      "reaction_ms": null
+    }
+  }
+}
