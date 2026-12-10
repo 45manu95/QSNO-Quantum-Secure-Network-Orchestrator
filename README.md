@@ -1,64 +1,41 @@
 # QSNO — Quantum Secure Network Orchestrator
 
-Progetto del corso di Network Security di Manuel Ganino e Roberto Di Bella. L'obiettivo è realizzare un orchestratore SDN che adatti i profili crittografici alle capacità dei dispositivi, alla rete e a eventi di rischio simulati. Consegna interna: **10 gennaio 2027**.
+Siamo Manuel Ganino e Roberto Di Bella. Abbiamo sviluppato QSNO per il corso di Network Security per capire se una rete può cambiare il profilo TLS di un dispositivo quando cambia il rischio, e quanto tempo serve per tornare a comunicare.
 
-## Stato del prototipo — 10 dicembre 2026
+Nel laboratorio usiamo Mininet, Open vSwitch e Ryu. Il sensore IoT e il drone si collegano allo stesso server. Quando arriva un allarme per il sensore, lo switch blocca il suo collegamento classico e l’helper apre un nuovo canale ibrido. Consideriamo completato il cambio quando il sensore riceve la prima risposta del server sulla nuova connessione.
 
-Il prototipo è stato collaudato sulla VM con Mininet, Open vSwitch e Ryu. La console in diretta include cinque scenari: allarme sul sensore, batteria del drone, servizio ibrido spento, guasto con ripristino e avviso Suricata. La copia offline contiene le tre registrazioni iniziali e la prova libera dei parametri. La campagna comparativa ha dato l'esito previsto in **360 prove su 360**, con 30 ripetizioni per condizione. [Scenari e collaudi](docs/INTERFACCIA_E_SCENARI_QSNO.md) · [Risultati delle 360 prove](crypto/results/campaign-360-vm-2026-12-04/analysis.json).
+## Come vedere la demo
 
-- [Codice crittografico e istruzioni](crypto/README.md).
-- [Avvio e collaudo dalla copia integrata](crypto/README.md#avvio-dalla-copia-integrata).
-- [Contratto QSNO ↔ helper v1](docs/CONTRATTO_QSNO_HELPER_V1.md) e [messaggi di esempio](contracts/qsno-helper-v1.examples.json).
-- [Risultati originali verificati del 18 novembre](crypto/results/verified-2026-11-18/README.md): 90 esecuzioni di benchmark, 270 misure e report Mininet.
-- [Valutazione sperimentale, con metodo, grafici e dati](docs/RISULTATI_CAMPAGNA_MININET.md).
-- [Quadro iniziale del progetto e divisione del lavoro](docs/QUADRO_PROGETTO_E_REPORT.md).
-- [Piano fino all'esame](docs/PIANO_PROGETTO_GENNAIO_2027.md).
-- [Avvio e uso della demo interattiva 3D](demo/README.md).
-- [Scenari, prova libera e progettazione dell'interfaccia 3D](docs/INTERFACCIA_E_SCENARI_QSNO.md).
-- [Bozza di aggiornamento al docente, 7 dicembre](docs/REPORT_2026-12-07.md).
+Il modo più rapido è aprire la **demo offline**. Serve Python 3.8 o successivo.
 
-Il ramo di sviluppo della parte crittografica è `feature/crypto-integration` e quello della rete è `feature/sdn-infrastructure`. GitHub Actions collauda il pacchetto offline su Windows, macOS e Linux. Per integrare la pull request su `develop`, scegliere **Create a merge commit** dopo la revisione. Il collaudo Mininet richiede che le revisioni di rete e logica usate come riferimento rimangano nella cronologia Git. [Pull request #1 e collaudi](https://github.com/45manu95/QSNO-Quantum-Secure-Network-Orchestrator/pull/1).
+1. Accedi a GitHub e apri [Actions → Collaudo QSNO](https://github.com/45manu95/QSNO-Quantum-Secure-Network-Orchestrator/actions/workflows/qsno.yml).
+2. Apri un collaudo riuscito di `main` e, in **Artifacts**, scarica `qsno-offline-macos-latest` oppure `qsno-offline-windows-latest`. Per la versione con gli stessi file già collaudati su `develop`, usa il [collaudo del 10 dicembre](https://github.com/45manu95/QSNO-Quantum-Secure-Network-Orchestrator/actions/runs/48647300504).
+3. Estrai anche lo ZIP interno, `QSNO-Demo-Offline.zip`, e apri `Avvia-su-Mac.command` o `Avvia-su-Windows.cmd`. La demo si apre nel browser e la finestra di avvio resta aperta durante l’uso.
 
-Il prototipo TLS usa X25519 e X25519MLKEM768 con autenticazione ECDSA. ML-DSA e Falcon sono valutati in benchmark separati. Suricata osserva il traffico Mininet e segnala un marcatore innocuo tramite una regola di laboratorio. IPsec e autenticazione TLS post-quantistica restano estensioni.
+Puoi rivedere tre prove registrate su Mininet e usare **Prova libera** per cambiare dispositivo, batteria, rete e livello di rischio. La pagina mostra il risultato previsto dalla policy. Per lanciare una nuova prova sulla VM, segui la sezione [Mininet in diretta](demo/README.md#avviare-mininet-dal-browser).
 
-## 🌿 Struttura dei Branch del Progetto
+### Avviare la demo dal codice
 
-Per lavorare in parallelo senza creare conflitti, utilizziamo un sistema di branching strutturato. Ecco come sono organizzati i branch del nostro repository:
+Con Node.js 24 e Python 3.8 o successivo puoi partire da una copia pulita del ramo stabile.
 
-| Nome Branch | Scopo del Branch | Regola d'Oro per il Team |
-|---|---|---|
-| **`main`** | Conterrà solo il codice stabile e funzionante, ovvero la versione del "prodotto finito" da presentare all'esame. | **Intoccabile.** Nessuno ci scrive direttamente; si aggiorna solo tramite merge di codice testato e sicuro. |
-| **`develop`** | Il branch di integrazione dove uniremo il nostro lavoro. | Qui uniamo i nostri lavori individuali per testare che tutto il progetto funzioni insieme. |
-| **`feature/sdn-infrastructure`** | Il branch dedicato all'impostazione di Mininet e del controller Ryu. *(Assegnato a chi fa la rete)* | Isolato finché la rete non sta in piedi; poi si fa l'unione (merge) su `develop`. |
-| **`feature/qsno-logic`** | Il branch dedicato alla logica decisionale che valuterà batteria, rete e minacce. | Da unire a `develop` solo quando l'algoritmo non presenta errori. |
-| **`feature/crypto-integration`** | Servizi TLS, gestione dei collegamenti, benchmark liboqs e raccolta dei risultati. *(Assegnato a chi fa la crittografia)* | Da unire a `develop` dopo revisione e prove di integrazione. |
+~~~bash
+git clone --branch main https://github.com/45manu95/QSNO-Quantum-Secure-Network-Orchestrator.git
+cd QSNO-Quantum-Secure-Network-Orchestrator
+npm --prefix demo ci
+npm --prefix demo run build
+python3 -B demo/serve.py --open-browser
+~~~
 
----
+Su Windows esegui l’ultima riga con `py -3 -B demo/serve.py --open-browser`. La finestra del terminale indica l’indirizzo della demo, normalmente `http://127.0.0.1:4174/`. [Guida completa della demo](demo/README.md)
 
-## 🚀 Istruzioni per il Team: Come utilizzare i branch
+## Che cosa abbiamo verificato
 
-Una volta che i branch sono stati pubblicati, segui questi passi per lavorarci sul tuo PC:
+- **360 prove comparative.** Abbiamo confrontato il classico fisso, l’ibrido fisso e QSNO adattivo. In tutte le 120 prove adattive è arrivata una risposta sulla nuova connessione ibrida. [Metodo, grafici e dati](docs/RISULTATI_CAMPAGNA_MININET.md)
+- **Cinque scenari in diretta.** Abbiamo completato nove prove tra allarme sul sensore, batteria bassa del drone, servizio ibrido spento, guasto con ripristino e avviso Suricata. Per quest’ultimo usiamo un segnale innocuo riconosciuto da una regola di laboratorio. [Esiti del collaudo](https://github.com/45manu95/QSNO-Quantum-Secure-Network-Orchestrator/pull/1)
+- **Crittografia.** I profili TLS 1.3 usano X25519 e X25519MLKEM768. Il certificato del server usa ECDSA. Abbiamo misurato ML-DSA e Falcon in benchmark separati. [Impostazioni e verifiche TLS](crypto/README.md) · [Misure liboqs](crypto/results/verified-2026-11-18/README.md)
 
-1. **Aggiorna la lista dei branch dal server GitHub:**
-   ```bash
-   git fetch origin
-   ```
-   *(Sostituisci `origin` con `QSNO` se hai chiamato così il tuo remote).*
+La batteria è un valore dichiarato alla policy. Le prove misurano il comportamento della rete emulata e i tempi di cambio. Per stimare il consumo energetico servono misure su dispositivi fisici.
 
-2. **Spostati sul branch su cui devi lavorare** (ad esempio, quello della crittografia):
-   ```bash
-   git checkout feature/crypto-integration
-   ```
+## Come lavoriamo sul repository
 
-3. **Lavora al codice, poi salva le tue modifiche:**
-   ```bash
-   git add .
-   git commit -m "Aggiunta descrizione delle modifiche"
-   ```
-
-4. **Invia le modifiche al server in modo che tutti possano vederle:**
-   ```bash
-   git push
-   ```
-
-> **Nota:** Non fare mai il push diretto su `main`. Quando una feature è pronta, uniscila prima su `develop` per testarla con il lavoro degli altri!
+`main` è la versione stabile e `develop` è il ramo di integrazione. I cambiamenti passano dalle pull request. Usiamo **Create a merge commit** per integrare il progetto, così il collaudo Mininet può ritrovare nella cronologia le revisioni di rete e logica che verifica all’avvio. [Contratto fra QSNO e helper](docs/CONTRATTO_QSNO_HELPER_V1.md) · [Piano fino all’esame](docs/PIANO_PROGETTO_GENNAIO_2027.md)

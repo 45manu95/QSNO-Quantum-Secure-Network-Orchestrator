@@ -1,39 +1,40 @@
 # Demo interattiva QSNO
 
-La demo nel browser presenta tre prove registrate su Mininet e una prova libera che usa il motore della policy Python. Nel replay, la sequenza è guidata dai log. Nella prova libera il professore può scegliere i parametri e leggere la decisione prevista.
+Nel browser puoi rivedere tre prove registrate su Mininet, provare parametri diversi e, se sei collegato alla VM, avviare un nuovo scenario.
 
-## Preparare la demo
+## Aprire la demo offline
 
-Dalla radice del progetto, installare le dipendenze fissate nel file di lock e costruire la pagina.
+Accedi a GitHub e scarica il pacchetto del tuo sistema dalla sezione **Artifacts** di un [collaudo riuscito](https://github.com/45manu95/QSNO-Quantum-Secure-Network-Orchestrator/actions/workflows/qsno.yml). Estrai anche `QSNO-Demo-Offline.zip`, che trovi al suo interno, poi apri `Avvia-su-Mac.command` o `Avvia-su-Windows.cmd`. Serve Python 3.8 o successivo. Il comando apre il browser e sceglie una porta libera.
+
+La copia offline contiene le registrazioni, i risultati originali e la **Prova libera**. Puoi usarla senza collegarti alla VM.
+
+## Avviare la demo dal codice
+
+Dalla radice di una copia di `main` o `develop`, usa Node.js 24 e Python 3.8 o successivo.
 
 ```bash
 npm --prefix demo ci
 npm --prefix demo run build
+python3 -B demo/serve.py --open-browser
 ```
 
-La build include grafica, replay e rapporti originali. Serve un browser con WebGL 2 per la vista 3D. La modalità **Schema** mantiene controlli, dettagli e spiegazioni.
-
-## Aprire la demo completa
-
-Dalla radice della copia integrata del repository, avviare il servizio locale.
-
-```bash
-python3 -B demo/serve.py
-```
-
-Aprire l'indirizzo stampato dal server, normalmente `http://127.0.0.1:4174/`. Se rete e crittografia sono ancora in copie separate, indicare la copia Git della logica con `--logic-repo PERCORSO`. La pagina e la prova libera funzionano in locale dopo la build, senza collegamento alla VM.
+Su Windows esegui il comando di avvio con `py -3 -B demo/serve.py --open-browser`. Puoi anche aprire l’indirizzo che compare nel terminale, di solito `http://127.0.0.1:4174/`. La vista 3D richiede WebGL 2. Con **Schema** puoi seguire le stesse prove in 2D.
 
 ## Avviare Mininet dal browser
 
-Sulla VM, dalla copia integrata del repository, compilare la demo e avviare Ryu con `bash scripts/start_controller.sh`. In un secondo terminale, dalla stessa copia Git, avviare la console come utente del laboratorio.
+Sulla VM, usa una copia Git pulita e verifica che Mininet non sia già in uso da un’altra prova. Compila la demo con i primi due comandi della sezione precedente e avvia Ryu con `bash scripts/start_controller.sh`. In un secondo terminale, dalla stessa cartella, avvia la console con l’utente del laboratorio.
 
 ```bash
 python3 -B demo/serve.py --live-lab "$HOME/qsno-crypto"
 ```
 
-Il laboratorio deve avere OpenSSL 3.5.9 e i certificati nelle cartelle indicate nella guida crittografica. Il collaudo usa gli stessi permessi Mininet già predisposti sulla VM e richiede che lo switch di prova sia libero. La console gira sull'indirizzo locale della VM. Dal portatile collegarsi tramite un tunnel SSH verso `127.0.0.1:4174` sulla VM e aprire `http://127.0.0.1:4174/`. [Preparazione della VM e del collaudo](../crypto/README.md#avvio-dalla-copia-integrata).
+Il laboratorio deve avere OpenSSL 3.5.9 e i certificati indicati nella guida. Dal portatile apri un altro terminale e crea il tunnel SSH. Sostituisci `utente@indirizzo-vm` con l’accesso che usi per collegarti alla VM.
 
-Aprire **Mininet in diretta**, scegliere lo scenario e premere **Avvia prova Mininet**. Per l'allarme e il guasto si può scegliere rete nominale o degradata. La prova della batteria parte in rete nominale, dove il drone inizia sull'ibrido. La topologia si aggiorna dai log degli helper e dalle regole osservate sullo switch. Il tempo mostrato parte con il processo di collaudo sulla VM. Il rapporto finale contiene il tempo dall'allarme alla prima risposta e può essere scaricato dalla pagina. I risultati restano in `results/web-mininet` dentro la cartella del laboratorio.
+```bash
+ssh -N -L 127.0.0.1:4174:127.0.0.1:4174 utente@indirizzo-vm
+```
+
+Tieni aperto il tunnel, visita `http://127.0.0.1:4174/` e scegli **Mininet in diretta**. Seleziona lo scenario, la condizione di rete e premi **Avvia prova Mininet**. La prova della batteria usa la rete nominale per far partire il drone sull’ibrido. Gli stati sulla mappa vengono dai log degli helper e dalle regole verificate sullo switch. A fine prova puoi scaricare il rapporto. Una copia resta in `results/web-mininet` nella cartella del laboratorio. [Preparazione della VM](../crypto/README.md#avvio-dalla-copia-integrata)
 
 ### Usare l'avviso di Suricata
 
@@ -49,7 +50,7 @@ QSNO conserva l’allarme, rilegge la regola sullo switch e ritenta l’ibrido c
 
 ### Seguire l'incidente sulla mappa
 
-Per una prova di allarme, **Percorso dell’incidente** mostra i passaggi osservati. La traccia rosa collega il punto di osservazione, Suricata e QSNO quando il run usa l'IDS. La barriera rossa sul canale classico rimane visibile quando si apre il canale ibrido. La risposta del drone viene mostrata come continuità solo se appartiene alla connessione osservata prima dell'allarme.
+Per una prova di allarme, **Percorso dell’incidente** mostra i passaggi osservati. Nella prova con Suricata, la traccia rosa segue l’avviso dal sensore a QSNO. La barriera rossa resta sul canale classico quando si apre l’ibrido. Il passaggio **Drone operativo** mostra una risposta sulla connessione che il drone usava prima dell’allarme.
 
 Selezionare un passaggio per rivedere lo stato della rete in quell'istante. **Rivedi la sequenza** presenta le fasi a un ritmo leggibile e conserva i tempi misurati sui pulsanti. **Torna agli eventi correnti** torna all'ultimo stato ricevuto dalla VM. **Segui gli eventi** sposta la camera 3D verso la fase selezionata. Trascinare la mappa restituisce il controllo manuale. La vista **Schema** mantiene il percorso e i dettagli con movimento ridotto.
 
@@ -74,6 +75,6 @@ L'archivio include la pagina compilata, i rapporti dei tre scenari e i moduli or
 
 ## Collaudo su GitHub
 
-Il controllo della pull request verso `develop` esegue i test Python, compila il browser e apre il pacchetto estratto su Windows, macOS e Linux. Chromium verifica i tre replay, i controlli 3D e 2D, il rapporto scaricabile e gli esiti della prova libera. Il pacchetto riuscito è disponibile tra gli artefatti del relativo controllo GitHub Actions.
+GitHub Actions esegue i controlli per le pull request verso `main` e `develop` e dopo ogni aggiornamento di questi rami. Su Windows, macOS e Linux verifica i test Python, prepara il pacchetto e lo apre in Chromium. Il browser verifica le tre registrazioni, la vista 3D e quella 2D, il download dei rapporti e la prova libera. Puoi scaricare il pacchetto dalla pagina del collaudo.
 
 Le prove di rete con TLS, Ryu e Open vSwitch si eseguono sulla VM Mininet. Il test automatico del browser usa eventi prestabiliti per verificare avvio, aggiornamento dello stato e rapporto nella console in diretta. Su Linux GitHub Actions usa anche Suricata per verificare la regola su una cattura offline di due datagrammi di laboratorio. GitHub Actions rigenera i tre replay e le tabelle della campagna dai log originali, poi li confronta con i file pubblicati. [Specifica e criteri di verifica](../docs/INTERFACCIA_E_SCENARI_QSNO.md) · [Dati e metodo](../docs/RISULTATI_CAMPAGNA_MININET.md).
