@@ -1,5 +1,13 @@
 # Avvio della rete QSNO
 
+| Obiettivo | Procedura |
+|---|---|
+| Avviare la rete interattiva e verificare una regola | Seguire questa guida |
+| Provare la telemetria del drone e ripristinare la rete | [Avvio, stop e ripristino](guida_avvio_stop_ripristino.md) |
+| Osservare la transizione TLS fino alla risposta applicativa | [Demo in diretta](../demo/README.md#avviare-mininet-dal-browser) oppure [prova integrata da terminale](../crypto/README.md#avvio-dalla-copia-integrata) |
+
+Eseguire una sola prova alla volta sulla VM condivisa. La demo e la prova integrata creano la propria rete. Prima di avviarle chiudere la sessione interattiva con la procedura di arresto descritta qui.
+
 ## Ambiente verificato
 
 - Ubuntu 20.04, Python 3.8.10
@@ -7,11 +15,11 @@
 - Ryu 4.34 in un ambiente virtuale separato
 - VM: 2 CPU, circa 4 GiB RAM, disco virtuale 30 GiB
 
-Le dipendenze Python sono registrate in requirements/ryu-py38.txt.
+Le dipendenze Python sono registrate in [ryu-py38.txt](../requirements/ryu-py38.txt).
 
 ## Preparazione dell'ambiente Ryu
 
-Con python3-venv installato, dalla radice del repository:
+Solo per preparare un nuovo ambiente sulla VM, con `python3-venv` installato, eseguire dalla radice del repository quanto segue. Le versioni riportate corrispondono all’ambiente di laboratorio. La reinstallazione completa da zero resta da verificare.
 
 ```bash
 python3 -m venv ~/venvs/qsno-ryu
@@ -21,26 +29,29 @@ python -m pip install --no-build-isolation -r requirements/ryu-py38.txt
 python -m pip check
 ```
 
-## Avvio
+## Avvio sulla VM
 
-Eseguire una sola istanza Mininet alla volta sulla VM condivisa.
+Con l'ambiente Ryu già pronto, aprire tre terminali nella radice della stessa copia Git sulla VM.
 
-Terminale 1 — controller:
-
-```bash
-source ~/venvs/qsno-ryu/bin/activate
-ryu-manager --ofp-listen-host 127.0.0.1 --ofp-tcp-listen-port 6653 ryu.app.simple_switch_13
-```
-
-Terminale 2 — dalla radice del repository:
+**Terminale 1 — controller.** Lasciare Ryu in esecuzione.
 
 ```bash
-sudo mn --custom topology/qsno_topology.py --topo qsno --switch ovsk --controller remote,ip=127.0.0.1,port=6653
+bash scripts/start_controller.sh
 ```
 
-## Verifica
+Lo script usa `~/venvs/qsno-ryu/bin/ryu-manager` e carica `simple_switch_13` per l'inoltro e `ofctl_rest` per leggere e modificare le regole. Ryu ascolta su `127.0.0.1:6653` per OpenFlow e su `127.0.0.1:8080` per l'API REST.
 
-Al prompt mininet>:
+**Terminale 2 — rete nominale.**
+
+```bash
+bash scripts/start_network.sh nominal
+```
+
+Lo script controlla la presenza di Mininet, la raggiungibilità TCP della porta 6653 e la disponibilità di Open vSwitch. Se segnala che `s1` esiste già, verificare chi sta usando la rete prima di avviare un'altra sessione.
+
+## Verificare rete e controller
+
+Al prompt `mininet>` del terminale 2 eseguire:
 
 ```text
 net
@@ -49,80 +60,27 @@ sh ovs-vsctl show
 sh ovs-ofctl -O OpenFlow13 dump-flows s1
 ```
 
-Risultati attesi:
-- h_server, h_iot e h_drone collegati a s1.
-- Ping: 6/6 risposte, 0% perdita.
-- Controller tcp:127.0.0.1:6653 con is_connected: true.
-- Regole di inoltro e regola di priorità 0 verso CONTROLLER.
+Con il profilo nominale ci si aspetta di vedere `h_server`, `h_iot` e `h_drone` collegati a `s1` e 6 risposte su 6. Per la connessione a `tcp:127.0.0.1:6653`, Open vSwitch deve riportare `is_connected: true`. Dopo il ping, la tabella contiene la regola di priorità 0 verso il controller e le regole di inoltro apprese.
 
-Test integrato superato il 16 novembre 2026.
-La reinstallazione da zero usando il file delle dipendenze resta da verificare.
+**Terminale 3 — API dell'orchestratore.** Verificare che Ryu veda lo switch.
 
-## Arresto
-
-Digitare exit nella CLI Mininet, poi premere Ctrl+C nel terminale Ryu.
-
-## Ambito attuale
-
-Si usa il controller di esempio simple_switch_13.
-Policy QSNO, blocchi selettivi, TLS e profili CPU/rete non sono ancora implementati.
-## Avvio tramite script
-
-Dalla radice del repository, in due terminali separati:
-
-Terminale 1 — controller:
 ```bash
-bash scripts/start_controller.sh
+curl --noproxy '*' --max-time 5 -fsS http://127.0.0.1:8080/stats/switches
 ```
 
-Terminale 2 — rete:
-```bash
-bash scripts/start_network.sh
-```
-
-Non è necessario attivare manualmente l'ambiente Python:
-lo script del controller usa ~/venvs/qsno-ryu/bin/ryu-manager.
-
-Verifica nella CLI Mininet:
-```text
-pingall
-sh ovs-vsctl show
-```
-
-Test degli script superato il 16 novembre 2026:
-6/6 risposte e controller con is_connected: true.
-
-Per arrestare: exit nella CLI Mininet, poi Ctrl+C nel
-terminale del controller. Avviare una sola rete Mininet
-alla volta sulla VM condivisa.
-## Controlli prima dell'avvio
-
-Lo script start_network.sh verifica:
-- presenza del comando mn;
-- raggiungibilità TCP del controller su 127.0.0.1:6653;
-- disponibilità di Open vSwitch;
-- assenza di uno switch s1 già esistente.
-
-Il controllo TCP non verifica da solo il protocollo OpenFlow.
-Se s1 esiste, lo script si ferma senza cancellarlo.
-Questi controlli non costituiscono un lock contro avvii simultanei.
-
-Test superati:
-- controller spento: avvio rifiutato;
-- controller acceso: rete funzionante, 6/6 ping;
-- rete già attiva: secondo avvio rifiutato;
-- dopo il rifiuto: rete originale ancora funzionante, 6/6 ping.
+Il risultato atteso è `[1]`, dove `1` identifica lo switch. Se compare `[]`, controllare la connessione OpenFlow nel terminale 2 e ripetere la richiesta. Se la connessione HTTP viene rifiutata, controllare il processo Ryu nel terminale 1.
 
 ## Verifica delle regole e risultati JSON
 
-Il client legge /stats/flow/1 dopo ogni modifica.
+Il client legge `/stats/flow/1` dopo ogni modifica. Ryu deve restituire la lista di regole dello switch 1. Ogni riga deve avere un `cookie` intero senza segno a 64 bit. Un cookie assente, testuale o fuori intervallo rende incerta la verifica, anche durante lo sblocco.
 
 Per il blocco controlla cookie, tabella, priorità, match,
 azioni vuote e timeout della regola pari a zero.
 Per lo sblocco controlla l'assenza del cookie riservato al client.
-Una risposta senza lo switch richiesto viene trattata come errore.
 
 ### Utilizzo
+
+Con la propria sessione Mininet attiva, eseguire nel terzo terminale. Il primo comando blocca il TCP dell’IoT verso `10.0.0.1:4433`. Il secondo rimuove la regola di prova.
 
 ```bash
 python3 controller/sdn_client.py block iot --json
@@ -131,12 +89,12 @@ python3 controller/sdn_client.py unblock iot --json
 
 Target supportati: iot e drone.
 
-- RULE_VERIFIED: lo stato richiesto della regola è stato osservato.
-- ERROR con rule_state UNKNOWN: operazione non confermata.
-- traffic_verified: false: il comando non esegue prove applicative.
-- request_and_verification_ms: tempo complessivo della richiesta
-  HTTP e della verifica tramite statistiche, misurato con
-  orologio monotono. Non è il tempo puro di applicazione OpenFlow.
+| Campo JSON | Interpretazione |
+|---|---|
+| `status=RULE_VERIFIED` | Le statistiche confermano lo stato richiesto della regola. |
+| `status=ERROR`, `rule_state=UNKNOWN` | La richiesta o la verifica è fallita. Controllare lo switch prima di dedurre lo stato della regola. |
+| `traffic_verified=false` | Per confermare l'effetto sul traffico serve una prova applicativa. |
+| `request_and_verification_ms` | Tempo misurato con orologio monotono dalla richiesta HTTP alla verifica tramite statistiche. |
 
 La funzione set_classic_block restituisce un dizionario in caso
 di successo e solleva un'eccezione in caso di errore.
@@ -156,17 +114,22 @@ e 2 per argomenti non validi.
 
 Restano distinte la lettura delle regole, la conferma OpenFlow
 tramite barrier e la verifica del traffico applicativo.
+
+Per verificare le decisioni automatiche sul drone, partire da una nuova sessione seguendo la [guida al ripristino](guida_avvio_stop_ripristino.md).
+
+## Arresto
+
+Digitare `exit` al prompt `mininet>` del terminale 2. Se la prova è terminata, premere `Ctrl+C` nel terminale 1 per arrestare Ryu. Per cambiare soltanto il profilo di rete, lasciare Ryu attivo e riavviare Mininet come indicato sotto.
+
 ## Profili di rete
 
-Avvio dalla radice del repository, con Ryu già attivo:
+Per passare al profilo degradato, dopo `exit` avviare nel terminale 2:
 
 ```bash
-bash scripts/start_network.sh nominal
 bash scripts/start_network.sh degraded
 ```
 
-Eseguire un solo profilo alla volta, chiudendo prima Mininet con exit.
-Senza argomento viene selezionato nominal.
+Il profilo predefinito è `nominal`.
 
 | Parametro client–switch, per direzione | nominal | degraded |
 |---|---:|---:|
@@ -191,9 +154,8 @@ Una sola prova di throughput per profilo: non costituisce
 un benchmark statistico. La perdita configurata non è stata
 stimata sperimentalmente con un campione sufficiente.
 
-La durata richiesta al client era 20 secondi; il ricevitore
-ha concluso più tardi. La causa della differenza resta da
-approfondire prima della campagna sperimentale.
+Nella prova preliminare la durata richiesta al client era 20 secondi e il ricevitore ha concluso più tardi. I risultati della campagna successiva sono nel [rapporto Mininet](RISULTATI_CAMPAGNA_MININET.md).
+
 ## Quote CPU dei client
 
 IoT e drone utilizzano CPULimitedHost con scheduler CFS.

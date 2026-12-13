@@ -116,6 +116,7 @@ def apply_profile(command, exchange=exchange_helper):
         response = exchange(command)
     except (OSError, ValueError, RecursionError):
         response = None
+    result = {}
     if isinstance(response, dict):
         common = {"schema_version", "message_type", "request_id", "run_id", "target_id",
                   "action", "ok", "state", "duration_ms", "error"}
@@ -127,7 +128,8 @@ def apply_profile(command, exchange=exchange_helper):
             result = interpret_set_profile(command, response)
             if result["outcome"] != "UNKNOWN":
                 return dict(result, source="set_profile")
-    return dict(reconcile_status(command, exchange), source="get_status")
+    status = reconcile_status(command, exchange)
+    return {**result, **status, "source": "get_status"}
 
 
 def main():
