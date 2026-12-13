@@ -1,4 +1,4 @@
-"""Interpreta gli esiti simulati di set_profile per una singola chiamata QSNO."""
+"""Interpreta la risposta dell'helper a una singola richiesta set_profile."""
 
 import argparse
 import json
@@ -51,12 +51,21 @@ def interpret_set_profile(request, response):
             or state.get("desired_profile") != profile):
         return {"outcome": "UNKNOWN"}
 
-    if response.get("ok") is False and isinstance(error, dict) and error.get("code") == "timeout":
-        if (state.get("status") == "BLOCKED" and state.get("application_ack") is False
+    if response.get("ok") is False and isinstance(error, dict):
+        if (error.get("code") == "timeout" and state.get("status") == "BLOCKED"
+                and state.get("application_ack") is False
                 and state.get("certificate_ok") is False
                 and all(key in state and state[key] is None
                         for key in ("connection_id", "observed_group", "observed_profile"))):
             return {"outcome": "BLOCKED", "code": "timeout", "phase": error.get("phase")}
+        # La causa riguarda il comando, mentre lo stato attuale richiede get_status.
+        code = error.get("code")
+        if isinstance(code, str) and code.strip():
+            cause = {"code": code}
+            for key in ("phase", "detail"):
+                if isinstance(error.get(key), str):
+                    cause[key] = error[key]
+            return {"outcome": "UNKNOWN", "original_error": cause}
         return {"outcome": "UNKNOWN"}
 
     if (response.get("ok") is True and "error" in response and error is None
