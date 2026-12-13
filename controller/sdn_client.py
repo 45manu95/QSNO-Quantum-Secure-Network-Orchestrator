@@ -11,6 +11,7 @@ import time
 API_URL = "http://127.0.0.1:8080"
 SERVER_IP = "10.0.0.1"
 CLASSIC_PORT = 4433
+COOKIE_MASK = 0xFFFFFFFFFFFFFFFF
 
 CLIENTS = {
     "iot": {"ip": "10.0.0.2", "cookie": 4097},
@@ -31,8 +32,13 @@ def get_switch_flows(timeout=2):
         raise RuntimeError("Risposta senza regole valide dello switch 1")
 
     flows = data["1"]
-    if not all(isinstance(flow, dict) for flow in flows):
-        raise RuntimeError("Formato delle regole non valido")
+    for flow in flows:
+        if not isinstance(flow, dict):
+            raise RuntimeError("Formato delle regole non valido")
+        # Per confermare uno sblocco occorre poter identificare ogni regola.
+        cookie = flow.get("cookie")
+        if type(cookie) is not int or not 0 <= cookie <= COOKIE_MASK:
+            raise RuntimeError("Cookie OpenFlow mancante o non valido")
 
     return flows
 
@@ -59,7 +65,7 @@ def verify_classic_block(target, blocked, timeout=5):
         flows = get_switch_flows(timeout=min(2, remaining))
         owned = [
             flow for flow in flows
-            if flow.get("cookie") == client["cookie"]
+            if flow["cookie"] == client["cookie"]
         ]
 
         if blocked:
@@ -120,7 +126,7 @@ def set_classic_block(target, blocked):
         payload["actions"] = []
     else:
         endpoint = "/stats/flowentry/delete_strict"
-        payload["cookie_mask"] = 0xFFFFFFFFFFFFFFFF
+        payload["cookie_mask"] = COOKIE_MASK
 
     request = Request(
         API_URL + endpoint,

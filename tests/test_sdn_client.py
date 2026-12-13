@@ -1,5 +1,7 @@
 """Test della verifica delle regole, senza controller o rete."""
 
+import io
+import json
 import unittest
 from unittest.mock import patch
 
@@ -27,15 +29,16 @@ def iot_rule():
 
 class VerifyClassicBlockTests(unittest.TestCase):
     def verify(self, flows, blocked):
+        response = io.BytesIO(json.dumps({"1": flows}).encode("utf-8"))
+        response.status = 200
         # Il tempo simulato consente una lettura e poi scade:
         # nessuna attesa reale nei test.
-        with patch.object(
-            sdn_client, "get_switch_flows", return_value=flows
-        ), patch.object(
+        with patch.object(sdn_client, "build_opener") as opener, patch.object(
             sdn_client.time,
             "monotonic",
             side_effect=[0, 0, 0, 6, 6],
         ), patch.object(sdn_client.time, "sleep"):
+            opener.return_value.open.return_value = response
             sdn_client.verify_classic_block(
                 "iot", blocked=blocked, timeout=5
             )
@@ -74,6 +77,23 @@ class VerifyClassicBlockTests(unittest.TestCase):
     def test_unblock_fails_if_rule_remains(self):
         with self.assertRaises(TimeoutError):
             self.verify([iot_rule()], blocked=False)
+
+    def test_unblock_rejects_missing_cookie(self):
+        with self.assertRaises(RuntimeError):
+            self.verify([{"cookie": 0}, {}], blocked=False)
+
+    def test_unblock_rejects_invalid_cookie(self):
+        for cookie in ("4097", None, True, 0.0, -1, 2**64):
+            with self.subTest(cookie=cookie), self.assertRaises(RuntimeError):
+                self.verify([{"cookie": cookie}], blocked=False)
+
+    def test_unblock_accepts_empty_table_and_valid_cookie_limits(self):
+        self.verify([], blocked=False)
+        self.verify([{"cookie": 0}, {"cookie": 2**64 - 1}], blocked=False)
+
+    def test_block_rejects_incomplete_table_even_with_matching_rule(self):
+        with self.assertRaises(RuntimeError):
+            self.verify([iot_rule(), {}], blocked=True)
 
     def test_unblock_ignores_other_client_cookie(self):
         drone_rule = iot_rule()
