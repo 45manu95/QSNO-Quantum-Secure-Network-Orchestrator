@@ -8,20 +8,21 @@ import math
 from datetime import datetime
 
 from .helper_result import EXAMPLES, GROUPS
-from .helper_status import IDENTIFIER, apply_profile, unique_fields
+from .helper_status import IDENTIFIER, apply_profile, read_status, reconcile_status, unique_fields
 from .high_risk import apply_decision
 from .policy import AdaptivePolicy
 
 
 def process_events(lines, run_id, target, client, server, block, send=apply_profile, *,
                    minimum="CLASSIC", battery=100, network="nominal", stability_seconds=10,
-                   confirm_block=None):
+                   confirm_block=None, status_exchange=read_status):
     if not math.isfinite(stability_seconds) or stability_seconds < 0:
         raise ValueError("La stabilizzazione richiede una durata finita e non negativa")
     policy = AdaptivePolicy()
     seen = {}
     version = 0
     previous_decision = None
+    pending_policy = None
     last_high = None
     last_telemetry = None
     pending_action = None
@@ -66,7 +67,7 @@ def process_events(lines, run_id, target, client, server, block, send=apply_prof
             yield {"event_id": event_id, "event_status": "REJECTED", "detail": "Reset anteriore all'allarme"}
             continue
         retry = severity == "service_ready"
-        if retry and (not recovery_pending or target not in policy.active_alarms
+        if retry and (target not in policy.active_alarms or (not recovery_pending and pending_policy is None)
                       or when < last_high or confirm_block is None):
             seen[event_id] = (event, version)
             yield {"event_id": event_id, "event_status": "REJECTED",
@@ -114,7 +115,24 @@ def process_events(lines, run_id, target, client, server, block, send=apply_prof
                     continue
             pending_action = None
             battery, network = event["battery_pct"], event["network"]
-        if severity not in ("high", "service_ready") and required_action == previous_decision:
+        # Una verifica SDN positiva non conclude la transizione dell'helper.
+        # Rileggi una volta per evento. Un nuovo allarme ha la precedenza.
+        same_policy = severity != "high" and required_action == previous_decision
+        if same_policy and pending_policy is not None:
+            status = reconcile_status(pending_policy, status_exchange)
+            outcome = status["outcome"]
+            observed = dict(status, source="get_status", policy_id=pending_policy["policy_id"],
+                            policy_version=pending_policy["policy_version"])
+            recovery_pending = info["alarm_active"] and outcome == "BLOCKED"
+            if retry and recovery_pending:
+                # La lettura riguarda la vecchia policy, il tentativo avrà una nuova versione.
+                info["reconciliation"] = observed
+            else:
+                info.update(policy_id=pending_policy["policy_id"], helper=observed, outcome=outcome)
+            if outcome not in ("UNKNOWN", "TRANSITION"):
+                pending_policy = None
+        if same_policy and not (retry and recovery_pending):
+            # helper_requested indica l'invio di set_profile, anche dopo una lettura.
             seen[event_id] = (event, version)
             yield dict(info, policy_version=version, desired_profile=decision["desired_profile"],
                        sdn_action="keep", helper_requested=False)
@@ -123,6 +141,10 @@ def process_events(lines, run_id, target, client, server, block, send=apply_prof
         seen[event_id] = (event, version)
         result = apply_decision(decision, run_id, event_id, version, confirm_block if retry else block, send,
                                 event_received_ns=received_ns)
+        pending_policy = None
+        if result["helper_requested"] and result["outcome"] in ("UNKNOWN", "TRANSITION"):
+            pending_policy = dict(run_id=run_id, target_id=target, policy_id=event_id,
+                                  policy_version=version, required_profile=result["desired_profile"])
         if not retry or result["helper_requested"]:
             recovery_pending = (info["alarm_active"] and result["desired_profile"] == "HYBRID"
                                 and result["helper_requested"] and result["outcome"] == "BLOCKED")
