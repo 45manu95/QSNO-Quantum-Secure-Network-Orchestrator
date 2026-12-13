@@ -2,15 +2,19 @@
 
 ## Cosa dimostra il collaudo
 
-Si avvia una rete nominale da stato pulito, si verifica il collegamento a Ryu e si osserva su `s1` la decisione di QSNO quando il drone segnala una rete degradata. Si spengono i processi avviati per la prova e si ripete l'avvio. Il test richiede la VM Mininet già predisposta, i due checkout con gli script installati e un utente abilitato a `sudo`. L'helper TLS può restare spento.
+La prova verifica il ciclo di avvio e arresto della rete e la decisione SDN per il drone. Mininet usa il profilo nominale. Due campioni di telemetria simulano il passaggio a una rete degradata. Si osserva la regola su `s1`, poi si riavvia la rete per verificare il ripristino.
 
-Aprire tre terminali Linux nella stessa VM:
+L'helper TLS può restare spento. Per verificare anche la connessione TLS e il primo ACK applicativo, seguire la [procedura integrata](../crypto/README.md#avvio-dalla-copia-integrata) in una sessione dedicata. Il programma di prova crea direttamente la rete Mininet.
+
+## Preparazione
+
+Servono la [VM predisposta con Ryu](avvio_rete.md), Bash e un utente abilitato a `sudo`. Aprire tre terminali nella radice **della stessa copia Git** sulla VM. Le istruzioni storiche con due copie separate risalgono allo sviluppo sui branch di rete e logica. Ora la stessa cartella contiene `scripts/`, `controller/` e `orchestrator/`.
 
 | Terminale | Utilizzo |
 |---|---|
-| A | Ryu in primo piano, checkout `~/qsno-roberto` |
-| B | Mininet in primo piano, checkout `~/qsno-roberto`; dopo l'avvio compare `mininet>` |
-| C | Controlli, lettore degli eventi ed evidenze, checkout `~/qsno-logica` |
+| A | Ryu in primo piano |
+| B | Mininet in primo piano con prompt `mininet>` |
+| C | Controlli, lettore degli eventi e registrazione dei risultati |
 
 ### 1. Controllare lo stato iniziale
 
@@ -19,11 +23,12 @@ Se è ancora attiva una propria prova precedente, chiuderla con la procedura del
 Nel **terminale C**, mantenendo la stessa shell fino alla fine:
 
 ```bash
-cd ~/qsno-logica
 run_id="guida-drone-$(date -u +%Y%m%dT%H%M%SZ)"
 prove="$HOME/qsno-misure/$run_id"
 mkdir -p "$prove"
 set -o pipefail
+git rev-parse HEAD | tee "$prove/commit.txt"
+git status --short | tee "$prove/modifiche.txt"
 stato_qsno() {
     local bridges links ports
     bridges=$(sudo ovs-vsctl list-br) || return 1
@@ -48,13 +53,13 @@ Procedere quando compare `OK`. Se una risorsa è occupata, identificare la sessi
 Nel **terminale A**:
 
 ```bash
-cd ~/qsno-roberto && bash scripts/start_controller.sh
+bash scripts/start_controller.sh
 ```
 
 Nel **terminale B**, dopo l'avvio di Ryu:
 
 ```bash
-cd ~/qsno-roberto && bash scripts/start_network.sh nominal
+bash scripts/start_network.sh nominal
 ```
 
 Al prompt **mininet>** del terminale B, una riga alla volta:
@@ -83,7 +88,9 @@ La lista deve contenere il DPID 1. Se è vuota attendere la connessione dello sw
 Nel **terminale C** avviare il lettore. Copiare gli eventi *singolarmente* nello stesso processo. Il file JSONL conserva le tre risposte.
 
 ```bash
-PYTHONPATH="$HOME/qsno-roberto" python3 -B -m orchestrator.risk_events listen "$run_id" drone --minimum CLASSIC --battery 80 --network nominal --client CLASSIC HYBRID --server CLASSIC HYBRID | tee "$prove/eventi.jsonl"
+python3 -B -m orchestrator.risk_events listen "$run_id" drone \
+    --minimum CLASSIC --battery 80 --network nominal \
+    --client CLASSIC HYBRID --server CLASSIC HYBRID | tee "$prove/eventi.jsonl"
 ```
 
 **E1.** Con batteria all'80%, rischio basso e rete nominale, QSNO sceglie HYBRID e installa il blocco CLASSIC.
@@ -118,7 +125,9 @@ Deve comparire `priority=100`, TCP da `10.0.0.3` a `10.0.0.1`, porta di destinaz
 | T1 | `reason=degraded_network`, `event_status=PENDING`, `sdn_action=keep`, versione 1 |
 | T2 | `reason=degraded_network`, `desired_profile=CLASSIC`, `sdn_action=unblock`, `sdn=RULE_VERIFIED`, versione 2 |
 
-Con helper indisponibile, E1 e T2 riportano normalmente `outcome=UNKNOWN`. Il successo di questa prova riguarda l'enforcement SDN. Se T2 è arrivato troppo presto, attendere e inviare un altro campione identico con un nuovo ID e un timestamp successivo. Riutilizzare lo stesso ID fa intervenire la deduplicazione.
+Con l'helper spento, E1 e T2 possono mostrare insieme `sdn=RULE_VERIFIED` e `outcome=UNKNOWN`. Il primo campo conferma la regola sullo switch. Il secondo indica che manca la conferma dello stato TLS. Se l'helper ha risposto con un errore e QSNO ha riletto lo stato, cercare la causa in [`helper.original_error`](CONTRATTO_QSNO_HELPER_V1.md#73-diagnostica-nel-registro-di-qsno).
+
+Se T2 è arrivato troppo presto, attendere e inviare un altro campione con gli stessi valori, un nuovo ID e un timestamp successivo. Riutilizzare lo stesso ID fa intervenire la deduplicazione.
 
 ### 4. Verificare il ripristino e gestire un'interruzione
 
@@ -133,7 +142,7 @@ Dopo lo sblocco devono esserci zero regole con quel cookie. Terminare il lettore
 Se lo scenario si interrompe prima di T2, chiudere il lettore. Se la regola del drone era assente all'inizio ed è stata creata da questa prova, ripristinare soltanto quel client, con Ryu e lo switch ancora attivi:
 
 ```bash
-python3 ~/qsno-roberto/controller/sdn_client.py unblock drone --json
+python3 -B controller/sdn_client.py unblock drone --json
 ```
 
 Attendere `RULE_VERIFIED` e ripetere il filtro in B. Un errore di collegamento o di verifica lascia il ripristino da accertare. Il comando `unblock` conclude il collaudo; il reset dell'allarme nel motore di policy è un evento applicativo distinto.

@@ -1,16 +1,16 @@
-# Contratto QSNO ↔ helper — proposta v1
+# Contratto QSNO ↔ helper — v1
 
-Data: **19 novembre 2026**. Destinatari: A (orchestratore e SDN), B (helper e collegamenti TLS).
+Prima stesura del 19 novembre 2026. Documentazione aggiornata il 13 dicembre 2026.
 
-**Revisione della proposta: 20 novembre 2026.** Richieste e campi di `state` invariati. Sono precisati timeout, duplicati e appartenenza degli ACK; aggiunti due esempi e i campi diagnostici opzionali `error.phase` e `error.attempt`. La v1 non è ancora fissata congiuntamente: chi ha già scritto un validatore che rifiuta campi sconosciuti deve ammettere questi due campi prima di usare i nuovi esempi. La loro assenza significa diagnostica non disponibile, non una verifica riuscita. Nessuna modifica al JSON del `probe` esistente.
+Il [chiamante QSNO](../orchestrator/helper_status.py) e l'[helper persistente](../crypto/qsno_helper.py) usano la versione 1 nella demo integrata. Il documento descrive i messaggi sul socket e i requisiti del protocollo. La [sezione 7.3](#73-diagnostica-nel-registro-di-qsno) descrive i campi che l'orchestratore aggiunge al proprio registro.
 
-**Stato:** proposta operativa da rivedere insieme. Il servizio helper persistente descritto qui deve ancora essere implementato. `crypto/qsno_tls.py probe` funziona già, ma apre e chiude una singola connessione: il suo JSON non è una conferma di migrazione del traffico continuativo. Gli [esempi JSON](../contracts/qsno-helper-v1.examples.json) sono dati di esempio, non risultati sperimentali.
+La revisione del 20 novembre ha introdotto i campi opzionali `error.phase` ed `error.attempt`. Se mancano, la relativa informazione diagnostica è sconosciuta. Gli [esempi JSON](../contracts/qsno-helper-v1.examples.json) servono alle simulazioni. I [risultati Mininet](RISULTATI_CAMPAGNA_MININET.md) documentano le revisioni eseguite nella campagna.
 
 ## 1. Che cosa concordiamo
 
 QSNO decide **quale profilo richiedere**. L'helper, eseguito nel client IoT o drone, gestisce **la connessione TLS e i messaggi applicativi**. La regola SDN resta responsabilità di A.
 
-Il contratto permette ad A di scrivere subito il chiamante e un helper simulato, mentre B realizza il servizio vero. Una risposta simulata verifica la logica dell'orchestratore; la prova TLS/Mininet reale resta un controllo successivo.
+Il responsabile A gestisce orchestratore e SDN. Il responsabile B gestisce l'helper e il canale TLS.
 
 | Operazione | Domanda di QSNO | Compito dell'helper |
 |---|---|---|
@@ -20,7 +20,7 @@ Il contratto permette ad A di scrivere subito il chiamante e un helper simulato,
 
 L'helper non decide il rischio, non sceglie un profilo alternativo e non invia comandi a Ryu.
 
-## 2. Trasporto proposto per il laboratorio
+## 2. Trasporto nel laboratorio
 
 - Un socket Unix con nome nel filesystem per ciascun helper: `/run/qsno/<run_id>/iot.sock` e `/run/qsno/<run_id>/drone.sock`.
 - Il processo di avvio crea la directory della prova con permessi `0700`; socket `0600`. QSNO e helper vengono eseguiti con identità autorizzate ad accedervi; nella prima prova Mininet sono processi amministrati da root.
@@ -232,6 +232,28 @@ Nel [file di esempi](../contracts/qsno-helper-v1.examples.json):
 
 Nel secondo esempio `exchanges` e i campi `expected_*` descrivono la sequenza simulata e le aspettative del test, **non** nuovi campi dei messaggi sul socket. I conteggi partono dalla richiesta ibrida dell'esempio ed escludono il collegamento classico iniziale. Non sono conteggi misurati su un helper reale. Tutte le durate degli esempi, incluso `185.4`, sono inventate e non sono benchmark.
 
+### 7.3 Diagnostica nel registro di QSNO
+
+Se la risposta a `set_profile` lascia l'esito incerto, QSNO esegue un `get_status` con un nuovo `request_id`. Il campo `source` indica da quale operazione proviene l'esito. Quando la risposta di errore corrisponde alla richiesta, alla prova, al dispositivo, alla policy e al profilo richiesto, il chiamante conserva il codice ricevuto in `original_error`, insieme a `phase` e `detail` se disponibili come testo.
+
+Esempio simulato del campo `helper` di un evento. La connessione TCP è fallita e la lettura successiva ha confermato il blocco.
+
+```json
+{
+  "outcome": "BLOCKED",
+  "source": "get_status",
+  "original_error": {
+    "code": "connection_failed",
+    "phase": "tcp_connect",
+    "detail": "Apertura TCP non confermata."
+  }
+}
+```
+
+Se anche la lettura fallisce, `outcome` resta `UNKNOWN`. Un'eccezione durante la lettura compare in `helper.detail`, mentre `helper.original_error.detail` descrive il comando iniziale. Se la prima risposta manca o appartiene a un'altra richiesta, QSNO omette `original_error`. Per un timeout con blocco già confermato da `set_profile`, il risultato diretto mantiene `source=set_profile`, `code=timeout` e `phase`.
+
+Con `UNKNOWN` o `TRANSITION`, il [lettore degli eventi](../orchestrator/risk_events.py) conserva la policy in sospeso. Un evento successivo compatibile permette una nuova lettura. Per ricostruire la sequenza, collegare le righe tramite `run_id`, `target_id`, `policy_id` e `policy_version`. La causa iniziale resta nella riga del comando. Un nuovo tentativo dopo un guasto confermato usa una nuova versione.
+
 ## 8. Sequenza comune di integrazione
 
 1. A/B avviano i servizi e gli helper nella nuova prova, inizialmente `IDLE`.
@@ -243,10 +265,10 @@ Nel secondo esempio `exchanges` e i campi `expected_*` descrivono la sequenza si
 
 Lo switch non trasforma una connessione classica in ibrida. Le due responsabilità sono fermare il percorso vietato (SDN) e aprire/verificare il collegamento richiesto (helper).
 
-## 9. Compatibilità con il lavoro già verificato
+## 9. Sonda TLS e prova integrata
 
-L'adattatore futuro potrà riusare le verifiche di `crypto/qsno_tls.py`, ma non deve trasformare un suo `probe` riuscito in una risposta `HYBRID_ACTIVE`: quel comando chiude la connessione. Nella CLI esistente `profile_requested` è minuscolo e il gruppo si chiama `group_observed`; il nuovo contratto usa i nomi e valori espliciti delle sezioni precedenti. `probe_elapsed_ms` non diventa una misura del solo handshake.
+La sonda `crypto/qsno_tls.py probe` apre e chiude una connessione. Riporta `profile_requested` in minuscolo e il gruppo in `group_observed`. La misura `probe_elapsed_ms` include avvio del processo, TCP, TLS, risposta HTTP e chiusura. Lo stato `HYBRID_ACTIVE` richiede le verifiche della [sezione 6](#6-quando-dichiarare-il-successo) sul canale persistente.
 
-Prima di dichiarare implementata la v1 servono prove reali di: stato iniziale; avvio classico; passaggio ibrido con messaggi numerati; certificato errato; profilo non disponibile; timeout; stop; duplicato senza seconda riconnessione; vecchia policy rifiutata; risposta persa/lettura dello stato; accesso ai socket da QSNO e dai namespace Mininet.
+Per la [prova integrata su Mininet](../crypto/README.md#avvio-dalla-copia-integrata) usare una copia Git pulita e conservare la revisione indicata da `project_commit`. Verificare separatamente il blocco sullo switch e il primo ACK applicativo della connessione ibrida. In caso di ripristino, distinguere il tempo dall'allarme iniziale da quello misurato a partire dal nuovo tentativo.
 
-**Consegna immediata ad A:** questo documento e gli esempi JSON permettono di implementare chiamante, validazione degli esiti e scenari simulati. **Consegna successiva di B:** helper conforme e prove reali. L'approvazione congiunta dei nomi/campi fissa la v1; una modifica incompatibile successiva richiede una nuova versione del contratto.
+La [segnalazione #6](https://github.com/45manu95/QSNO-Quantum-Secure-Network-Orchestrator/issues/6) riguarda la gestione degli errori e delle attese nell'helper e il collaudo locale. Dopo la correzione, ripetere la prova di transizione e quella di guasto con ripristino sulla revisione comune.
